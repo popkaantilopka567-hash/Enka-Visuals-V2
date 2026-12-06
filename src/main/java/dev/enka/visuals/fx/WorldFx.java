@@ -182,7 +182,7 @@ public final class WorldFx {
         lastNs = now;
 
         Camera cam = mc.gameRenderer.getCamera();
-        Vec3d cp = cam.getPos();
+        Vec3d cp = cam.getCameraPos();
         double yaw = Math.toRadians(cam.getYaw()), pitch = Math.toRadians(cam.getPitch());
         double cyw = Math.cos(yaw), syw = Math.sin(yaw), cpt = Math.cos(pitch), spt = Math.sin(pitch);
         Vec3d fwd = new Vec3d(-syw * cpt, -spt, cyw * cpt);
