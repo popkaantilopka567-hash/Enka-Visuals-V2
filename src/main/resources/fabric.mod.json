@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "enkavisuals",
+  "version": "${version}",
+  "name": "Enka Visuals",
+  "description": "Минималистичные визуалы с анимированным меню: HUD, прицел, эффекты, звуки попаданий.",
+  "authors": ["Enka"],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/enkavisuals/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.enka.visuals.EnkaVisuals"]
+  },
+  "depends": {
+    "fabricloader": ">=0.17.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
