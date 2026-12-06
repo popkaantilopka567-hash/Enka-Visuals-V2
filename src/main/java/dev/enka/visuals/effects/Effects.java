@@ -1,5 +1,6 @@
 package dev.enka.visuals.effects;
 
+import dev.enka.visuals.fx.WorldFx;
 import dev.enka.visuals.module.ModuleManager;
 import dev.enka.visuals.ui.MenuScreen;
 import dev.enka.visuals.util.Compat;
@@ -11,8 +12,6 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.ParticleTypes;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.world.World;
@@ -136,83 +135,19 @@ public final class Effects {
             var m = ModuleManager.get("hitsound");
             Compat.sound(Compat.hitSound(m.mode("sound")), m.num("volume"), m.num("pitch"));
         }
-        if (ModuleManager.on("hitparticles")) hitParticles(target);
-    }
-
-    private static ParticleEffect hitType(int mode) {
-        switch (mode) {
-            case 1:
-                return ParticleTypes.ENCHANTED_HIT;
-            case 2:
-                return ParticleTypes.END_ROD;
-            case 3:
-                return ParticleTypes.FLAME;
-            default:
-                return ParticleTypes.CRIT;
-        }
-    }
-
-    private static void hitParticles(LivingEntity t) {
-        var m = ModuleManager.get("hitparticles");
-        ParticleEffect type = hitType(m.mode("type"));
-        int n = (int) m.num("amount");
-        float w = t.getWidth();
-        for (int i = 0; i < n; i++) {
-            double x = t.getX() + (RNG.nextDouble() - 0.5) * w * 1.4;
-            double y = t.getBodyY(0.15 + RNG.nextDouble() * 0.8);
-            double z = t.getZ() + (RNG.nextDouble() - 0.5) * w * 1.4;
-            Compat.particle(type, x, y, z, (RNG.nextDouble() - 0.5) * 0.35, RNG.nextDouble() * 0.25, (RNG.nextDouble() - 0.5) * 0.35);
-        }
+        if (ModuleManager.on("hitparticles")) WorldFx.hit(target);
+        if (ModuleManager.on("hitanim")) WorldFx.hitAnim(target);
+        if (ModuleManager.on("targetmark")) WorldFx.markTarget(target);
     }
 
     // ------------------------------------------------------------------ частицы окружения
 
     private static void jumpRing(ClientPlayerEntity p) {
-        var m = ModuleManager.get("jumprings");
-        ParticleEffect type;
-        switch (m.mode("type")) {
-            case 1:
-                type = ParticleTypes.CLOUD;
-                break;
-            case 2:
-                type = ParticleTypes.ELECTRIC_SPARK;
-                break;
-            default:
-                type = ParticleTypes.END_ROD;
-        }
-        int n = (int) m.num("count");
-        double r = m.num("size");
-        for (int i = 0; i < n; i++) {
-            double a = Math.PI * 2.0 * i / n;
-            double cx = Math.cos(a), cz = Math.sin(a);
-            Compat.particle(type, p.getX() + cx * r, p.getY() + 0.06, p.getZ() + cz * r, cx * 0.06, 0.0, cz * 0.06);
-        }
+        WorldFx.ring(p.getX(), p.getY(), p.getZ());
     }
 
     private static void ambient(ClientPlayerEntity p) {
-        var m = ModuleManager.get("ambient");
-        if (++ambientTick % 2 != 0) return;
-        ParticleEffect type;
-        double vy;
-        switch (m.mode("type")) {
-            case 1:
-                type = ParticleTypes.ASH;
-                vy = 0.0;
-                break;
-            case 2:
-                type = ParticleTypes.SNOWFLAKE;
-                vy = -0.02;
-                break;
-            default:
-                type = ParticleTypes.END_ROD;
-                vy = 0.01;
-        }
-        int n = (int) m.num("density");
-        for (int i = 0; i < n; i++) {
-            double x = p.getX() + (RNG.nextDouble() - 0.5) * 18.0;
-            double y = p.getY() - 1.0 + RNG.nextDouble() * 6.0;
-            double z = p.getZ() + (RNG.nextDouble() - 0.5) * 18.0;
-            Compat.particle(type, x, y, z, (RNG.nextDouble() - 0.5) * 0.01, vy, (RNG.nextDouble() - 0.5) * 0.01);
-        }
+        if (++ambientTick % 3 != 0) return;
+        WorldFx.ambient(p.getX(), p.getY(), p.getZ());
     }
 }

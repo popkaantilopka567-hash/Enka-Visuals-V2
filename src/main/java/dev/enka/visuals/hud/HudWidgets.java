@@ -80,7 +80,7 @@ public final class HudWidgets {
         protected void draw(DrawContext c, boolean editing) {
             panel(c, 0, 0, w, h, h / 2f);
             float x = PAD;
-            Draw.iconPulse(c, x, (h - 16f) / 2f, 16f, accent());
+            Draw.badge(c, x, (h - 16f) / 2f, 16f, accent());
             x += 16f + 10f;
             Fonts.draw(c, "Enka", x, midY(h, SIZE), SIZE, fg());
             x += Fonts.width("Enka", SIZE);

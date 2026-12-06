@@ -24,6 +24,8 @@ public final class HudRenderer {
     }
 
     public static void init() {
+        // мировые эффекты из текстур Enka Assets
+        HudElementRegistry.addFirst(Identifier.of("enkavisuals", "worldfx"), (ctx, tc) -> dev.enka.visuals.fx.WorldFx.render(ctx));
         // подложка (вспышки по краям) под всем HUD
         HudElementRegistry.addFirst(Identifier.of("enkavisuals", "overlays"), (ctx, tc) -> Overlays.edges(ctx));
         // собственный HUD поверх ванильного

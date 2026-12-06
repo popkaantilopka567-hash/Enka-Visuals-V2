@@ -4,7 +4,6 @@ import dev.enka.visuals.module.ModuleManager;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleEffect;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 
@@ -14,11 +13,6 @@ import net.minecraft.sound.SoundEvents;
  */
 public final class Compat {
     private Compat() {
-    }
-
-    public static void particle(ParticleEffect type, double x, double y, double z, double vx, double vy, double vz) {
-        ClientWorld w = MinecraftClient.getInstance().world;
-        if (w != null) w.addParticleClient(type, x, y, z, vx, vy, vz);
     }
 
     public static void sound(SoundEvent s, float volume, float pitch) {

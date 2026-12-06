@@ -1,6 +1,8 @@
 package dev.enka.visuals.ui;
 
+import dev.enka.visuals.render.Pipelines;
 import dev.enka.visuals.render.RenderUtil;
+import net.minecraft.util.Identifier;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.PlayerSkinDrawer;
@@ -88,15 +90,14 @@ public final class Draw {
 
     // ---------------------------------------------------------------- элементы интерфейса
 
-    /** Переключатель: track 34x18, анимация t 0..1. */
+    /** Переключатель в стиле iOS: 42x26, анимация t 0..1, белая круглая ручка с тенью. */
     public static void toggle(DrawContext c, float x, float y, float t) {
-        int off = Theme.surfaceHigh();
+        int off = Theme.argb(Theme.FG, 0.20f);
         int on = Theme.opaque(Theme.accent());
-        rrect(c, x, y, 34, 18, 9, Theme.lerp(off, on, t));
-        float kx = x + 9 + 16 * t;
-        int knobOff = Theme.opaque(Theme.muted());
-        int knobOn = Theme.opaque(Theme.BG);
-        circle(c, kx, y + 9, 6.5f, Theme.lerp(knobOff, knobOn, t));
+        rrect(c, x, y, 42, 26, 13, Theme.lerp(off, on, t));
+        float kx = x + 13 + 16 * t;
+        glow(c, kx - 10, y + 4, 20, 20, 10, 0x000000, 5f, 0.9f);
+        circle(c, kx, y + 13, 10f, Theme.opaque(Theme.FG));
     }
 
     /** Три точки "..." в кнопке настроек. */
@@ -123,7 +124,20 @@ public final class Draw {
 
     // ---------------------------------------------------------------- иконки (из примитивов)
 
-    /** Пульс - логотип. */
+    private static final Identifier BADGE = Identifier.of("enkavisuals", "textures/gui/badge.png");
+
+    /** Логотип-значок (белый силуэт из textures/gui/badge.png), окрашивается в argb. Края гладкие при любом размере. */
+    public static void badge(DrawContext c, float x, float y, float size, int argb) {
+        argb = mul(argb);
+        if ((argb >>> 24) == 0) return;
+        c.getMatrices().pushMatrix();
+        c.getMatrices().translate(x, y);
+        c.getMatrices().scale(size / 128f, size / 128f);
+        c.drawTexture(Pipelines.TEXT, BADGE, 0, 0, 0f, 0f, 128, 128, 128, 128, 128, 128, argb);
+        c.getMatrices().popMatrix();
+    }
+
+    /** Пульс - старый логотип. */
     public static void iconPulse(DrawContext c, float x, float y, float s, int argb) {
         float u = s / 16f;
         float w = 1.7f * u;

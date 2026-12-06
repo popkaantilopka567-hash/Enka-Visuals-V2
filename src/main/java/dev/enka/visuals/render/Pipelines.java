@@ -31,6 +31,15 @@ public final class Pipelines {
             .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, VertexFormat.DrawMode.QUADS)
             .build();
 
+    /** Обычный спрайт (белая маска с альфой), мягкие края сохраняются. */
+    public static final RenderPipeline SPRITE = RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
+            .withLocation(Identifier.of(NS, "pipeline/sprite"))
+            .withVertexShader(Identifier.of(NS, "core/sprite"))
+            .withFragmentShader(Identifier.of(NS, "core/sprite"))
+            .withSampler("Sampler0")
+            .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, VertexFormat.DrawMode.QUADS)
+            .build();
+
     private Pipelines() {
     }
 

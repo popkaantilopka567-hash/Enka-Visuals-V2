@@ -14,6 +14,9 @@ public final class Setting {
     public float v, min, max, step;
     public int mode;
     public String[] modes;
+    private boolean defB;
+    private float defV;
+    private int defMode;
 
     /** Анимационные значения для UI (не сохраняются). */
     public float anim, hover;
@@ -27,6 +30,7 @@ public final class Setting {
     public static Setting bool(String id, String name, boolean def) {
         Setting s = new Setting(id, name, Type.BOOL);
         s.b = def;
+        s.defB = def;
         s.anim = def ? 1f : 0f;
         return s;
     }
@@ -37,6 +41,7 @@ public final class Setting {
         s.max = max;
         s.step = step;
         s.v = def;
+        s.defV = def;
         s.anim = (def - min) / (max - min);
         return s;
     }
@@ -45,7 +50,16 @@ public final class Setting {
         Setting s = new Setting(id, name, Type.MODE);
         s.modes = modes;
         s.mode = def;
+        s.defMode = def;
+        s.anim = def;
         return s;
+    }
+
+    /** Вернуть значение по умолчанию. */
+    public void reset() {
+        b = defB;
+        v = defV;
+        mode = defMode;
     }
 
     public void setNormalized(float t) {

@@ -1,0 +1,440 @@
+package dev.enka.visuals.fx;
+
+import dev.enka.visuals.module.Module;
+import dev.enka.visuals.module.ModuleManager;
+import dev.enka.visuals.render.Pipelines;
+import dev.enka.visuals.ui.Draw;
+import dev.enka.visuals.ui.Theme;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.Camera;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import org.joml.Matrix3x2f;
+
+import java.util.ArrayList;
+import java.util.Random;
+
+/**
+ * Мировые эффекты из текстур Enka Assets. Спрайты проецируются в экран по камере и рисуются
+ * через GUI-пайплайн (без миксинов и без регистрации частиц). Всё косметическое и клиентское.
+ */
+public final class WorldFx {
+    public static final String[] HIT_TEX = {"dingbats_371", "dingbats_490", "dingbats_279"};
+    public static final String[] RING_TEX = {"impact_18", "impact_3", "target_13", "target_17", "target_20", "target_6"};
+    public static final String[] AMBIENT_TEX = {"dingbats_489", "dingbats_474", "dingbats_379", "dingbats_493", "shape_star_16", "shape_star_3"};
+    public static final String[] TARGET_TEX = {"spiral_18", "spiral_27", "spiral_39"};
+
+    private static final int MAX = 450;
+    private static final Random RNG = new Random();
+    private static final ArrayList<Fx> LIST = new ArrayList<>();
+    private static long lastNs;
+
+    // маркер цели
+    private static LivingEntity markTarget;
+    private static long markHitMs;
+    private static float markAlpha;
+    private static Vec3d markPos;
+    private static float markAge;
+
+    // анимации попадания
+    private static final ArrayList<Hit> HITS = new ArrayList<>();
+    private static float fogTime;
+
+    private WorldFx() {
+    }
+
+    private static final class Hit {
+        double x, y, z;
+        float age, life, angle;
+        int style;
+    }
+
+    private static final class Fx {
+        Identifier tex;
+        double x, y, z, vx, vy, vz, gravity, drag;
+        float age, life, size0, size1, rot, spin, alphaMax;
+        boolean flat;
+        boolean fadeNear;
+    }
+
+    private static Identifier id(String n) {
+        return Identifier.of("enkavisuals", "textures/fx/" + n + ".png");
+    }
+
+    // ------------------------------------------------------------------ спавн
+
+    public static void hit(LivingEntity t) {
+        Module m = ModuleManager.get("hitparticles");
+        String tex = HIT_TEX[Math.min(m.mode("type"), HIT_TEX.length - 1)];
+        int n = (int) m.num("amount");
+        float size = m.num("size");
+        float w = t.getWidth();
+        for (int i = 0; i < n && LIST.size() < MAX; i++) {
+            Fx f = new Fx();
+            f.tex = id(tex);
+            f.x = t.getX() + (RNG.nextDouble() - 0.5) * w;
+            f.y = t.getBodyY(0.2 + RNG.nextDouble() * 0.7);
+            f.z = t.getZ() + (RNG.nextDouble() - 0.5) * w;
+            double a = RNG.nextDouble() * Math.PI * 2;
+            double sp = 0.8 + RNG.nextDouble() * 1.6;
+            f.vx = Math.cos(a) * sp;
+            f.vz = Math.sin(a) * sp;
+            f.vy = 0.8 + RNG.nextDouble() * 1.6;
+            f.gravity = 3.2;
+            f.drag = 2.2;
+            f.life = 0.55f + RNG.nextFloat() * 0.35f;
+            f.size0 = size * (0.7f + RNG.nextFloat() * 0.6f);
+            f.size1 = 0f;
+            f.rot = RNG.nextFloat() * 6.28f;
+            f.spin = (RNG.nextFloat() - 0.5f) * 8f;
+            f.alphaMax = 1f;
+            LIST.add(f);
+        }
+    }
+
+    public static void ring(double px, double py, double pz) {
+        Module m = ModuleManager.get("jumprings");
+        String tex = RING_TEX[Math.min(m.mode("type"), RING_TEX.length - 1)];
+        if (LIST.size() >= MAX) return;
+        Fx f = new Fx();
+        f.tex = id(tex);
+        f.x = px;
+        f.y = py + 0.03;
+        f.z = pz;
+        f.flat = true;
+        f.life = 0.75f;
+        f.size0 = m.num("size") * 0.35f;
+        f.size1 = m.num("size") * 1.15f;
+        f.rot = RNG.nextFloat() * 6.28f;
+        f.spin = (RNG.nextBoolean() ? 1 : -1) * (0.8f + RNG.nextFloat());
+        f.alphaMax = m.num("opacity") / 100f;
+        LIST.add(f);
+    }
+
+    public static void ambient(double px, double py, double pz) {
+        Module m = ModuleManager.get("ambient");
+        int type = Math.min(m.mode("type"), AMBIENT_TEX.length - 1);
+        int n = (int) m.num("density");
+        float size = m.num("size");
+        MinecraftClient mc = MinecraftClient.getInstance();
+        for (int i = 0; i < n && LIST.size() < MAX; i++) {
+            double x = px + (RNG.nextDouble() - 0.5) * 16.0;
+            double y = py - 0.5 + RNG.nextDouble() * 5.0;
+            double z = pz + (RNG.nextDouble() - 0.5) * 16.0;
+            if (!mc.world.getBlockState(BlockPos.ofFloored(x, y, z)).isAir()) continue;
+            Fx f = new Fx();
+            f.tex = id(AMBIENT_TEX[type]);
+            f.x = x;
+            f.y = y;
+            f.z = z;
+            boolean falls = type == 1 || type == 3;
+            f.vx = (RNG.nextDouble() - 0.5) * 0.25;
+            f.vz = (RNG.nextDouble() - 0.5) * 0.25;
+            f.vy = falls ? -0.25 - RNG.nextDouble() * 0.2 : 0.05 + RNG.nextDouble() * 0.15;
+            f.drag = 0.0;
+            f.life = 3.5f + RNG.nextFloat() * 3f;
+            f.size0 = f.size1 = size * (0.5f + RNG.nextFloat() * 0.8f);
+            f.rot = RNG.nextFloat() * 6.28f;
+            f.spin = (RNG.nextFloat() - 0.5f) * 2f;
+            f.alphaMax = 0.85f;
+            f.fadeNear = true;
+            LIST.add(f);
+        }
+    }
+
+    public static void hitAnim(LivingEntity t) {
+        Module m = ModuleManager.get("hitanim");
+        if (HITS.size() > 12) HITS.remove(0);
+        Hit h = new Hit();
+        h.x = t.getX();
+        h.y = t.getBodyY(0.55);
+        h.z = t.getZ();
+        h.style = m.mode("style");
+        h.life = h.style == 3 ? 0.30f : 0.50f;
+        h.angle = RNG.nextFloat() * 3.14159f;
+        HITS.add(h);
+    }
+
+    public static void markTarget(LivingEntity t) {
+        markTarget = t;
+        markHitMs = System.currentTimeMillis();
+    }
+
+    // ------------------------------------------------------------------ отрисовка
+
+    public static void clear() {
+        LIST.clear();
+        HITS.clear();
+        markTarget = null;
+    }
+
+    public static void render(DrawContext ctx) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || mc.world == null) {
+            clear();
+            return;
+        }
+        long now = System.nanoTime();
+        float dt = lastNs == 0 ? 0.016f : Math.min(0.1f, (now - lastNs) / 1e9f);
+        lastNs = now;
+
+        Camera cam = mc.gameRenderer.getCamera();
+        Vec3d cp = cam.getPos();
+        double yaw = Math.toRadians(cam.getYaw()), pitch = Math.toRadians(cam.getPitch());
+        double cyw = Math.cos(yaw), syw = Math.sin(yaw), cpt = Math.cos(pitch), spt = Math.sin(pitch);
+        Vec3d fwd = new Vec3d(-syw * cpt, -spt, cyw * cpt);
+        Vec3d right = new Vec3d(-cyw, 0, -syw);
+        Vec3d up = right.crossProduct(fwd);
+
+        float gs = (float) mc.getWindow().getScaleFactor();
+        float fbW = mc.getWindow().getFramebufferWidth();
+        float fbH = mc.getWindow().getFramebufferHeight();
+        double fov = Math.toRadians(mc.options.getFov().getValue());
+        float focal = (float) (fbH * 0.5 / Math.tan(fov * 0.5));
+        Proj pr = new Proj(cp, fwd, right, up, fbW * 0.5f, fbH * 0.5f, focal);
+
+        int accent = Theme.accent() & 0xFFFFFF;
+
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().scale(1f / gs, 1f / gs);
+
+        if (ModuleManager.on("customfog")) fog(ctx, fbW, fbH, focal, (float) pitch, accent, dt);
+
+        for (int i = LIST.size() - 1; i >= 0; i--) {
+            Fx f = LIST.get(i);
+            f.age += dt;
+            if (f.age >= f.life) {
+                LIST.remove(i);
+                continue;
+            }
+            if (f.drag > 0) {
+                double k = Math.max(0, 1 - f.drag * dt);
+                f.vx *= k;
+                f.vz *= k;
+                f.vy *= k;
+            }
+            f.vy -= f.gravity * dt;
+            f.x += f.vx * dt;
+            f.y += f.vy * dt;
+            f.z += f.vz * dt;
+            f.rot += f.spin * dt;
+
+            float t = f.age / f.life;
+            float size;
+            float alpha;
+            if (f.flat) {
+                float e = 1f - (1f - t) * (1f - t) * (1f - t);
+                size = f.size0 + (f.size1 - f.size0) * e;
+                alpha = (1f - t) * Math.min(1f, t * 12f);
+            } else {
+                size = f.size0 + (f.size1 - f.size0) * t;
+                alpha = Math.min(1f, t * 8f) * Math.min(1f, (1f - t) * 3f);
+                if (f.fadeNear) {
+                    double d = Math.sqrt((f.x - cp.x) * (f.x - cp.x) + (f.y - cp.y) * (f.y - cp.y) + (f.z - cp.z) * (f.z - cp.z));
+                    alpha *= (float) Math.max(0, Math.min(1, (9.0 - d) / 4.0)) * (float) Math.min(1, d / 1.2);
+                }
+            }
+            sprite(ctx, pr, f.tex, f.x, f.y, f.z, size, f.rot, f.flat, accent, alpha * f.alphaMax);
+        }
+
+        if (ModuleManager.on("hitanim")) renderHits(ctx, pr, dt, accent, fbH);
+        else HITS.clear();
+
+        if (ModuleManager.on("targetmark")) renderMark(ctx, pr, dt, accent);
+        else markAlpha = 0f;
+
+        ctx.getMatrices().popMatrix();
+    }
+
+    // ------------------------------------------------------------------ туман
+
+    private static final int[] FOG_COLORS = {-1, 0xDCE3EA, 0xB48AC8, 0xC1273F, 0x7FE0C8};
+
+    /**
+     * Кастомный туман без миксинов: цветная дымка с максимумом у линии горизонта и лёгкой подцветкой кадра.
+     * Только косметика: видимость не улучшает (дальность прорисовки и ванильный туман не трогаются).
+     */
+    private static void fog(DrawContext ctx, float w, float h, float focal, float pitch, int accent, float dt) {
+        Module m = ModuleManager.get("customfog");
+        int style = m.mode("style");
+        int rgb = FOG_COLORS[Math.min(style, FOG_COLORS.length - 1)];
+        if (rgb == -1) rgb = accent;
+        float density = m.num("density") / 100f;
+        float band = h * (0.18f + 0.5f * m.num("height") / 100f);
+        fogTime += dt;
+        float breathe = m.bool("animate") ? 1f + 0.12f * (float) Math.sin(fogTime * 0.6) : 1f;
+        float tn = (float) Math.tan(Math.max(-1.45f, Math.min(1.45f, pitch)));
+        float hy = h * 0.5f - focal * tn;
+        if (hy < -band || hy > h + band) {
+            Draw.rect(ctx, 0, 0, w, h, Theme.argb(rgb, 0.10f * density));
+            return;
+        }
+        Draw.rect(ctx, 0, 0, w, h, Theme.argb(rgb, 0.10f * density));
+        float peak = Math.min(0.85f, 0.55f * density * breathe);
+        int clear = Theme.argb(rgb, 0f);
+        int mid = Theme.argb(rgb, peak);
+        float top = Math.max(0f, hy - band), bot = Math.min(h, hy + band);
+        if (hy > top) Draw.vgrad(ctx, 0, top, w, hy - top, clear, mid);
+        if (bot > hy) Draw.vgrad(ctx, 0, hy, w, bot - hy, mid, clear);
+    }
+
+    // ------------------------------------------------------------------ анимации попадания
+
+    private static void renderHits(DrawContext ctx, Proj pr, float dt, int accent, float fbH) {
+        Module m = ModuleManager.get("hitanim");
+        float size = m.num("size");
+        float op = m.num("opacity") / 100f;
+        float u = fbH / 1080f;
+        for (int i = HITS.size() - 1; i >= 0; i--) {
+            Hit hit = HITS.get(i);
+            hit.age += dt;
+            if (hit.age >= hit.life) {
+                HITS.remove(i);
+                continue;
+            }
+            float t = hit.age / hit.life;
+            float e = 1f - (1f - t) * (1f - t) * (1f - t);
+            float fade = (1f - t) * Math.min(1f, t * 14f) * op;
+            int core = Theme.argb(0xFFFFFF, fade);
+            int col = Theme.argb(accent, fade);
+
+            if (hit.style == 3) {
+                // хитмаркер у прицела
+                float cx = pr.cx, cy = pr.cy;
+                float gap = (5f + 9f * e) * u;
+                float len = (9f + 4f * (1f - e)) * u * size;
+                float th = 2.6f * u;
+                for (int k = 0; k < 4; k++) {
+                    float sx = (k & 1) == 0 ? -1 : 1, sy = (k & 2) == 0 ? -1 : 1;
+                    float x1 = cx + sx * gap, y1 = cy + sy * gap;
+                    float x2 = cx + sx * (gap + len), y2 = cy + sy * (gap + len);
+                    Draw.line(ctx, x1, y1, x2, y2, th + 2f * u, col);
+                    Draw.line(ctx, x1, y1, x2, y2, th * 0.6f, core);
+                }
+                continue;
+            }
+
+            float[] c = pr.project(hit.x, hit.y, hit.z);
+            if (c == null) continue;
+            float L = pr.focal * 0.7f * size / c[2];
+            if (L > pr.cx * 3f) continue;
+
+            switch (hit.style) {
+                case 0 -> {
+                    // ударная волна двумя кольцами
+                    sprite(ctx, pr, id("impact_18"), hit.x, hit.y, hit.z, (0.15f + 0.7f * e) * size, hit.angle + t * 1.5f, false, accent, fade);
+                    float e2 = Math.max(0f, e - 0.2f);
+                    sprite(ctx, pr, id("impact_3"), hit.x, hit.y, hit.z, (0.1f + 0.9f * e2) * size, 0f, false, accent, fade * 0.45f);
+                }
+                case 1 -> {
+                    // росчерк
+                    float dx = (float) Math.cos(hit.angle), dy = (float) Math.sin(hit.angle);
+                    float head = (2f * Math.min(1f, t * 2.2f) - 1f);
+                    float tail = Math.max(-1f, head - 0.9f);
+                    for (int k = 0; k < 3; k++) {
+                        float off = (k - 1) * 0.16f * L;
+                        float ox = -dy * off, oy = dx * off;
+                        float taper = 1f - Math.abs(k - 1) * 0.35f;
+                        float x1 = c[0] + dx * L * tail + ox, y1 = c[1] + dy * L * tail + oy;
+                        float x2 = c[0] + dx * L * head + ox, y2 = c[1] + dy * L * head + oy;
+                        Draw.line(ctx, x1, y1, x2, y2, 5f * u * taper + 2f, col);
+                        Draw.line(ctx, x1, y1, x2, y2, 1.8f * u * taper + 0.8f, core);
+                    }
+                }
+                default -> {
+                    // лучи
+                    int n = 9;
+                    for (int k = 0; k < n; k++) {
+                        float a = hit.angle + k * 6.2832f / n;
+                        float r0 = L * (0.15f + 0.55f * e);
+                        float r1 = L * (0.30f + 0.95f * e);
+                        float dx = (float) Math.cos(a), dy = (float) Math.sin(a);
+                        float th = (4f * (1f - t) + 1f) * u;
+                        Draw.line(ctx, c[0] + dx * r0, c[1] + dy * r0, c[0] + dx * r1, c[1] + dy * r1, th, col);
+                    }
+                    Draw.blob(ctx, c[0], c[1], L * 0.5f * (1f - t), accent, fade * 0.6f);
+                }
+            }
+        }
+    }
+
+    private static void renderMark(DrawContext ctx, Proj pr, float dt, int accent) {
+        Module m = ModuleManager.get("targetmark");
+        boolean active = markTarget != null && markTarget.isAlive()
+                && System.currentTimeMillis() - markHitMs < (long) (m.num("duration") * 1000f);
+        markAlpha += ((active ? 1f : 0f) - markAlpha) * Math.min(1f, dt * 9f);
+        if (markAlpha < 0.01f) {
+            if (!active) markTarget = null;
+            return;
+        }
+        if (markTarget == null) return;
+        Vec3d goal = new Vec3d(markTarget.getX(), markTarget.getBodyY(0.5), markTarget.getZ());
+        if (markPos == null || markPos.squaredDistanceTo(goal) > 64) markPos = goal;
+        double k = Math.min(1.0, dt * 18.0);
+        markPos = markPos.add(goal.subtract(markPos).multiply(k));
+        markAge += dt;
+        float h = Math.max(markTarget.getHeight(), 0.8f);
+        float size = h * 0.55f * m.num("size") * (1f + 0.05f * (float) Math.sin(markAge * 3.0));
+        String tex = TARGET_TEX[Math.min(m.mode("style"), TARGET_TEX.length - 1)];
+        float spin = markAge * m.num("speed");
+        sprite(ctx, pr, id(tex), markPos.x, markPos.y, markPos.z, size, spin, false, accent, markAlpha * m.num("opacity") / 100f);
+    }
+
+    // ------------------------------------------------------------------ проекция
+
+    private record Proj(Vec3d cam, Vec3d fwd, Vec3d right, Vec3d up, float cx, float cy, float focal) {
+        /** Возвращает {sx, sy, depth}; depth <= 0.05 - позади камеры. */
+        float[] project(double x, double y, double z) {
+            double dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
+            double d = dx * fwd.x + dy * fwd.y + dz * fwd.z;
+            if (d < 0.05) return null;
+            double sx = dx * right.x + dy * right.y + dz * right.z;
+            double sy = dx * up.x + dy * up.y + dz * up.z;
+            return new float[]{(float) (cx + focal * sx / d), (float) (cy - focal * sy / d), (float) d};
+        }
+    }
+
+    /**
+     * Рисует спрайт-квадрат со стороной 2*size в мире. flat - лежит на земле, иначе смотрит в камеру.
+     * Перспектива приближается аффинным преобразованием по трём спроецированным точкам.
+     */
+    private static void sprite(DrawContext ctx, Proj pr, Identifier tex, double x, double y, double z,
+                               float size, float rot, boolean flat, int rgb, float alpha) {
+        if (alpha <= 0.004f || size <= 0.001f) return;
+        float[] c = pr.project(x, y, z);
+        if (c == null) return;
+        double cr = Math.cos(rot), sr = Math.sin(rot);
+        Vec3d a, b;
+        if (flat) {
+            a = new Vec3d(cr * size, 0, sr * size);
+            b = new Vec3d(-sr * size, 0, cr * size);
+        } else {
+            // правая ось и "вниз" экрана, повёрнутые на rot
+            Vec3d r = pr.right.multiply(cr * size).add(pr.up.multiply(sr * size));
+            Vec3d d = pr.right.multiply(sr * size).add(pr.up.multiply(-cr * size));
+            a = r;
+            b = d;
+        }
+        float[] pa = pr.project(x + a.x, y + a.y, z + a.z);
+        float[] pb = pr.project(x + b.x, y + b.y, z + b.z);
+        if (pa == null || pb == null) return;
+        float ax = pa[0] - c[0], ay = pa[1] - c[1];
+        float bx = pb[0] - c[0], by = pb[1] - c[1];
+        // экранные размеры: пропуск слишком больших и вне экрана
+        float ext = Math.abs(ax) + Math.abs(bx) + Math.abs(ay) + Math.abs(by);
+        if (ext > pr.cx * 8f) return;
+        if (c[0] < -ext || c[0] > pr.cx * 2 + ext || c[1] < -ext || c[1] > pr.cy * 2 + ext) return;
+
+        int argb = (Math.min(255, Math.max(0, (int) (alpha * 255f))) << 24) | (rgb & 0xFFFFFF);
+        // текстура 256x256, локальные координаты 0..256, центр 128
+        float k = 1f / 128f;
+        Matrix3x2f m = new Matrix3x2f(ax * k, ay * k, bx * k, by * k, c[0] - ax - bx, c[1] - ay - by);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().mul(m);
+        ctx.drawTexture(Pipelines.SPRITE, tex, 0, 0, 0f, 0f, 256, 256, 256, 256, 256, 256, argb);
+        ctx.getMatrices().popMatrix();
+    }
+}

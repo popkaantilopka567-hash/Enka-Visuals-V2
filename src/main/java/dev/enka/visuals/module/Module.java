@@ -20,6 +20,7 @@ public final class Module {
     public final Category category;
     public final boolean toggleable;
     public boolean enabled;
+    private final boolean defEnabled;
     public final List<Setting> settings = new ArrayList<>();
 
     /** Анимации карточки в меню. */
@@ -32,7 +33,14 @@ public final class Module {
         this.category = category;
         this.toggleable = toggleable;
         this.enabled = enabled;
+        this.defEnabled = enabled;
         this.toggleAnim = (enabled || !toggleable) ? 1f : 0f;
+    }
+
+    /** Вернуть включённость и все настройки к значениям по умолчанию. */
+    public void reset() {
+        enabled = defEnabled;
+        for (Setting s : settings) s.reset();
     }
 
     public Module add(Setting s) {

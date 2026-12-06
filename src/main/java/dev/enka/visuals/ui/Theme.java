@@ -2,14 +2,16 @@ package dev.enka.visuals.ui;
 
 import dev.enka.visuals.module.ModuleManager;
 
-/** Палитра Enka: фон #16080A, текст #F9F3E8, акцент #EBCCB2 (акцент можно сменить пресетом). */
+/** Палитра в стиле Apple: фон #1D1D1F, текст #FFFFFF, серый текст #F5F5F7, акцент #E5989B (акцент можно сменить пресетом). */
 public final class Theme {
-    public static final int BG = 0x16080A;
-    public static final int FG = 0xF9F3E8;
+    public static final int BG = 0x1D1D1F;
+    public static final int FG = 0xFFFFFF;
+    /** Серый текст (второстепенный). */
+    public static final int GREY = 0xF5F5F7;
     public static final int DANGER = 0xE0675F;
 
-    public static final String[] PRESET_NAMES = {"Sand", "Rose", "Mint", "Ice", "Lilac"};
-    public static final int[] PRESETS = {0xEBCCB2, 0xE8A9A9, 0xB5E0C4, 0xB4D4EE, 0xCDB7EE};
+    public static final String[] PRESET_NAMES = {"Rose", "Sand", "Mint", "Ice", "Lilac"};
+    public static final int[] PRESETS = {0xE5989B, 0xEBCCB2, 0xB5E0C4, 0xB4D4EE, 0xCDB7EE};
 
     private Theme() {
     }
@@ -60,11 +62,13 @@ public final class Theme {
         return tone(0.10f);
     }
 
+    /** Третичный серый (подсказки, неактивное). */
     public static int dim() {
-        return tone(0.34f);
+        return lerp(opaque(BG), opaque(GREY), 0.40f);
     }
 
+    /** Вторичный серый текст #F5F5F7 с прозрачностью. */
     public static int muted() {
-        return tone(0.58f);
+        return lerp(opaque(BG), opaque(GREY), 0.62f);
     }
 }

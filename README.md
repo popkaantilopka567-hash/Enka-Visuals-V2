@@ -1,7 +1,7 @@
 # Enka Visuals
 
 Клиентский Fabric-мод для **Minecraft 1.21.11**: минималистичные косметические визуалы с анимированным меню.
-Палитра: фон `#16080A`, текст `#F9F3E8`, акцент `#EBCCB2`. Шрифт: Subkultur.
+Стиль Apple: фон `#1D1D1F`, текст `#FFFFFF`, серый текст `#F5F5F7`, акцент `#E5989B`. Шрифт: Subkultur.
 
 ## Управление
 - **Right Shift** - открыть меню (клавишу можно сменить в Utilities -> Menu Key).
@@ -10,7 +10,7 @@
 - Настройки: `config/enkavisuals.json`.
 
 ## Модули
-Visuals: Crosshair, Hit Flash, Low HP Vignette, Hit Particles, Jump Rings, Ambient Particles, Hit Sound.
+Visuals: Crosshair, Hit Flash, Low HP Vignette, Hit Particles, Jump Rings, Ambient Particles, Target Marker, Hit Effects, Hand Animations, Custom Fog, Hit Sound. Частицы, кольца и маркер рисуются текстурами из Enka Assets (`assets/enkavisuals/textures/fx/`), окрашиваются акцентным цветом; ванильные частицы не используются.
 HUD: Watermark, Keystrokes (CPS), Armor HUD, Potions, Coordinates, Target HUD, Death Marker, Combo, Reach Display.
 Utilities: цвет акцента (5 пресетов), клавиша меню, масштаб HUD и меню, скорость анимаций, UI-звуки, свечение меню.
 
@@ -37,7 +37,7 @@ RenderUtil.outline(ctx, x, y, w, h, 12, 1f, 0x30F9F3E8);
 ```
 ./gradlew build        # Windows: gradlew.bat build
 ```
-Готовый файл: `build/libs/enka-visuals-1.1.0.jar` (не `-sources`). Положить в `mods/` вместе с Fabric API 0.141.3+1.21.11.
+Готовый файл: `build/libs/enka-visuals-1.5.0.jar` (не `-sources`). Положить в `mods/` вместе с Fabric API 0.141.3+1.21.11.
 
 Без установки Java: залить папку в репозиторий GitHub - Actions соберёт jar (вкладка Actions -> build -> Artifacts).
 

@@ -37,18 +37,45 @@ public final class ModuleManager {
         reg(new Module("lowhp", "Low HP Vignette", "Pulsing edges when your health is low", Category.VISUALS, true, false)
                 .add(Setting.slider("hearts", "Threshold (hearts)", 2, 10, 1, 5)));
 
-        reg(new Module("hitparticles", "Hit Particles", "Vanilla particles on the target you hit", Category.VISUALS, true, true)
-                .add(Setting.mode("type", "Type", 0, "Crit", "Magic", "Sparkle", "Flame"))
-                .add(Setting.slider("amount", "Amount", 2, 30, 1, 10)));
+        reg(new Module("hitparticles", "Hit Particles", "Star, heart or question burst on the target you hit", Category.VISUALS, true, true)
+                .add(Setting.mode("type", "Shape", 0, "Star", "Heart", "Question"))
+                .add(Setting.slider("amount", "Amount", 2, 30, 1, 8))
+                .add(Setting.slider("size", "Size", 0.05f, 0.4f, 0.01f, 0.15f)));
 
-        reg(new Module("jumprings", "Jump Rings", "A ring of particles when you jump", Category.VISUALS, true, false)
-                .add(Setting.mode("type", "Type", 0, "Sparkle", "Cloud", "Spark"))
-                .add(Setting.slider("count", "Particles", 12, 48, 2, 24))
-                .add(Setting.slider("size", "Radius", 0.3f, 1.5f, 0.1f, 0.7f)));
+        reg(new Module("jumprings", "Jump Rings", "A circle on the ground when you jump", Category.VISUALS, true, false)
+                .add(Setting.mode("type", "Style", 0, "Impact", "Glow", "Dashed", "Segments", "Triangle", "Corners"))
+                .add(Setting.slider("size", "Radius", 0.3f, 1.5f, 0.1f, 0.8f))
+                .add(Setting.slider("opacity", "Opacity", 20, 100, 5, 85)));
 
-        reg(new Module("ambient", "Ambient Particles", "Calm floating particles around you", Category.VISUALS, true, false)
-                .add(Setting.mode("type", "Type", 0, "Sparkle", "Ash", "Snow"))
-                .add(Setting.slider("density", "Density", 1, 10, 1, 3)));
+        reg(new Module("ambient", "Ambient Particles", "Calm floating shapes around you", Category.VISUALS, true, false)
+                .add(Setting.mode("type", "Shape", 0, "Sparkle", "Snowflake", "Flower", "Leaf", "Star", "Halftone star"))
+                .add(Setting.slider("density", "Density", 1, 10, 1, 3))
+                .add(Setting.slider("size", "Size", 0.05f, 0.4f, 0.01f, 0.14f)));
+
+        reg(new Module("targetmark", "Target Marker", "Spinning mark on the entity you attacked", Category.VISUALS, true, true)
+                .add(Setting.mode("style", "Style", 0, "Spiral", "Petals", "Burst"))
+                .add(Setting.slider("size", "Size", 0.5f, 2.0f, 0.1f, 1.0f))
+                .add(Setting.slider("speed", "Spin speed", 0, 6, 0.5f, 1.5f))
+                .add(Setting.slider("opacity", "Opacity", 20, 100, 5, 90))
+                .add(Setting.slider("duration", "Duration (s)", 1, 8, 0.5f, 3)));
+
+        reg(new Module("hitanim", "Hit Effects", "Shockwave, slash, rays or hitmarker in the world when you hit", Category.VISUALS, true, true)
+                .add(Setting.mode("style", "Style", 0, "Shockwave", "Slash", "Rays", "Hitmarker"))
+                .add(Setting.slider("size", "Size", 0.5f, 2.0f, 0.1f, 1.0f))
+                .add(Setting.slider("opacity", "Opacity", 20, 100, 5, 90)));
+
+        reg(new Module("handanim", "Hand Animations", "First-person swing styles and hand position (X/Y/Z)", Category.VISUALS, true, true)
+                .add(Setting.mode("style", "Swing", 1, "Vanilla", "Smooth", "Slash", "Punch", "Chop", "Whip"))
+                .add(Setting.slider("intensity", "Intensity", 0.3f, 2.0f, 0.1f, 1.0f))
+                .add(Setting.slider("x", "Offset X", -0.5f, 0.5f, 0.05f, 0f))
+                .add(Setting.slider("y", "Offset Y", -0.5f, 0.5f, 0.05f, 0f))
+                .add(Setting.slider("z", "Offset Z", -0.5f, 0.5f, 0.05f, 0f)));
+
+        reg(new Module("customfog", "Custom Fog", "Coloured haze along the horizon (cosmetic, no visibility gain)", Category.VISUALS, true, false)
+                .add(Setting.mode("style", "Color", 0, "Accent", "Mist", "Dusk", "Crimson", "Aurora"))
+                .add(Setting.slider("density", "Density", 5, 100, 5, 40))
+                .add(Setting.slider("height", "Height", 10, 100, 5, 50))
+                .add(Setting.bool("animate", "Breathing", true)));
 
         reg(new Module("hitsound", "Hit Sound", "Custom sound when you hit a mob or player", Category.VISUALS, true, false)
                 .add(Setting.mode("sound", "Sound", 0, "Chime", "Orb", "Click", "Bell"))
