@@ -6,7 +6,11 @@
   "client": [
     "HeldItemRendererMixin",
     "FogModifierMixin",
-    "FogRendererMixin"
+    "FogRendererMixin",
+    "OverlayTextureMixin",
+    "GameRendererMixin",
+    "OverlayRendererMixin",
+    "WorldPropertiesMixin"
   ],
   "injectors": {
     "defaultRequire": 0

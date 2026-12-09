@@ -40,6 +40,7 @@ public final class HudWidgets {
         l.add(new DeathMarker());
         l.add(new Combo());
         l.add(new Reach());
+        l.add(new Cooldowns());
         return l;
     }
 
@@ -590,6 +591,72 @@ public final class HudWidgets {
             panel(c, 0, 0, w, h, 11f);
             Fonts.draw(c, v, 14f, midY(h, 14f), 14f, fg());
             Fonts.drawRight(c, "blocks", w - 14f, midY(h, 11f), 11f, muted());
+        }
+    }
+
+    // ================================================================== Cooldowns
+
+    static final class Cooldowns extends Widget {
+        private final List<ItemStack> stacks = new ArrayList<>();
+        private final List<Float> progress = new ArrayList<>();
+
+        Cooldowns() {
+            super("cooldowns", "Cooldowns", 0.0f, 0.75f);
+        }
+
+        @Override
+        protected boolean active(boolean editing) {
+            return editing || !stacks.isEmpty();
+        }
+
+        @Override
+        protected void update(float dt, boolean editing) {
+            stacks.clear();
+            progress.clear();
+            ClientPlayerEntity p = mc().player;
+            if (p == null) return;
+            if (editing) {
+                stacks.add(new ItemStack(Items.ENDER_PEARL));
+                progress.add(0.6f);
+                stacks.add(new ItemStack(Items.CHORUS_FRUIT));
+                progress.add(0.25f);
+                return;
+            }
+            var cd = p.getItemCooldownManager();
+            float td = dev.enka.visuals.util.Compat.tickDelta();
+            List<net.minecraft.item.Item> seen = new ArrayList<>();
+            for (int i = 0; i < 10; i++) {
+                ItemStack s = i < 9 ? p.getInventory().getStack(i) : p.getOffHandStack();
+                if (s.isEmpty() || seen.contains(s.getItem())) continue;
+                if (cd.isCoolingDown(s)) {
+                    seen.add(s.getItem());
+                    stacks.add(s);
+                    progress.add(cd.getCooldownProgress(s, td));
+                }
+            }
+        }
+
+        @Override
+        protected void measure(boolean editing) {
+            w = 150f;
+            h = 12f + Math.max(1, stacks.size()) * 28f;
+        }
+
+        @Override
+        protected void draw(DrawContext c, boolean editing) {
+            panel(c, 0, 0, w, h, 12f);
+            for (int i = 0; i < stacks.size(); i++) {
+                float y = 6f + i * 28f;
+                c.getMatrices().pushMatrix();
+                c.getMatrices().translate(10f, y + 4f);
+                c.getMatrices().scale(1.25f, 1.25f);
+                c.drawItem(stacks.get(i), 0, 0);
+                c.getMatrices().popMatrix();
+                float f = 1f - progress.get(i);
+                float bx = 40f, bw = w - 40f - 12f;
+                Draw.rrect(c, bx, y + 12f, bw, 5f, 2.5f, Theme.argb(Theme.FG, 0.12f));
+                Draw.rrect(c, bx, y + 12f, Math.max(5f, bw * f), 5f, 2.5f, Theme.opaque(Theme.accent()));
+            }
         }
     }
 }

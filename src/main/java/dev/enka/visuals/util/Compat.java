@@ -47,6 +47,15 @@ public final class Compat {
         return pl != null ? pl.getEyePos() : Vec3d.ZERO;
     }
 
+    /** Доля тика для плавной интерполяции позиций. */
+    public static float tickDelta() {
+        try {
+            return MinecraftClient.getInstance().getRenderTickCounter().getTickProgress(true);
+        } catch (Throwable t) {
+            return 1f;
+        }
+    }
+
     public static void sound(SoundEvent s, float volume, float pitch) {
         MinecraftClient.getInstance().getSoundManager().play(PositionedSoundInstance.ui(s, pitch, volume));
     }

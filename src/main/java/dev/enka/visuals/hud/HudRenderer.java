@@ -35,6 +35,9 @@ public final class HudRenderer {
             if (ModuleManager.on("crosshair")) Overlays.crosshair(ctx);
             else orig.render(ctx, tc);
         });
+        HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, orig -> (ctx, tc) -> {
+            if (!(ModuleManager.on("rendertweaks") && ModuleManager.get("rendertweaks").bool("bossbar"))) orig.render(ctx, tc);
+        });
         HudElementRegistry.replaceElement(VanillaHudElements.STATUS_EFFECTS, orig -> (ctx, tc) -> {
             if (!ModuleManager.on("potions")) orig.render(ctx, tc);
         });

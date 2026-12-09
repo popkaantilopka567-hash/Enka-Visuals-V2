@@ -51,6 +51,9 @@ public final class MenuScreen extends Screen {
     private float kLock = -1f;
     private boolean prevL = true, prevR = true;
     private int hoverId = -1;
+    /** Прокрутка сетки карточек (дизайн-единицы): цель и анимированное значение. */
+    private float scroll, scrollAnim;
+    private static final float VIEW_BOTTOM = FOOT_Y - 8f;
 
     // раскладка текущего кадра
     private float k = 1f, ox, oy, gs = 1f, fbW, fbH;
@@ -184,20 +187,32 @@ public final class MenuScreen extends Screen {
         // ---- карточки
         List<Module> list = ModuleManager.of(tab);
         boolean blocked = drawerMod != null && drawer > 0.4f && in(lx, ly, DX, DY, DW, DH);
+        scroll = Math.max(0f, Math.min(maxScroll(list.size()), scroll));
+        scrollAnim = Anim.step(scrollAnim, scroll, 14f, dt);
         int newHover = -1;
         for (int i = 0; i < list.size(); i++) {
             Module m = list.get(i);
             float x = CX + (i % 2) * (CARD_W + CGAP);
-            float y = GRID_Y + (i / 2) * (CARD_H + GAP);
-            float t = Anim.easeOut(Anim.clamp01(enter * 1.6f - i * 0.10f));
+            float y = cardY(i);
+            float vis = cardVis(y);
+            if (vis <= 0.01f) continue;
+            float t = Anim.easeOut(Anim.clamp01(enter * 1.6f - Math.max(0, i - firstRow() * 2) * 0.10f)) * vis;
             float dy = (1f - t) * 10f;
-            boolean hov = !blocked && in(lx, ly, x, y, CARD_W, CARD_H);
+            boolean hov = !blocked && vis > 0.6f && ly >= GRID_Y && ly <= VIEW_BOTTOM && in(lx, ly, x, y, CARD_W, CARD_H);
             if (hov) newHover = i;
             m.hoverAnim = Anim.step(m.hoverAnim, hov ? 1f : 0f, 16f, dt);
             float saved = Draw.alpha;
             Draw.alpha = saved * t;
             drawCard(c, m, x, y + dy, hov, lx, ly);
             Draw.alpha = saved;
+        }
+        // полоса прокрутки
+        float ms = maxScroll(list.size());
+        if (ms > 0f) {
+            float viewH = VIEW_BOTTOM - GRID_Y;
+            float barH = Math.max(30f, viewH * viewH / (viewH + ms));
+            float barY = GRID_Y + (viewH - barH) * (scrollAnim / ms);
+            Draw.rrect(c, W - RPAD + 12f, barY, 4f, barH, 2f, Theme.argb(Theme.FG, 0.18f));
         }
         if (newHover != hoverId) {
             if (newHover >= 0) Compat.uiClick(1.9f);
@@ -208,6 +223,39 @@ public final class MenuScreen extends Screen {
         drawDrawer(c, lx, ly, dt);
     }
 
+    private float cardY(int i) {
+        return GRID_Y + (i / 2) * (CARD_H + GAP) - scrollAnim;
+    }
+
+    private int firstRow() {
+        return (int) (scrollAnim / (CARD_H + GAP));
+    }
+
+    private static float maxScroll(int count) {
+        int rows = (count + 1) / 2;
+        float content = rows * (CARD_H + GAP) - GAP;
+        return Math.max(0f, content - (VIEW_BOTTOM - GRID_Y));
+    }
+
+    /** Видимость карточки у краёв области прокрутки (мягкое затухание вместо обрезки). */
+    private static float cardVis(float y) {
+        float fade = CARD_H * 0.55f;
+        float v = 1f;
+        if (y < GRID_Y) v = Math.min(v, 1f - (GRID_Y - y) / fade);
+        if (y + CARD_H > VIEW_BOTTOM) v = Math.min(v, 1f - (y + CARD_H - VIEW_BOTTOM) / fade);
+        return Math.max(0f, Math.min(1f, v));
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        float lx = ((float) mouseX * gs - ox) / k;
+        float ly = ((float) mouseY * gs - oy) / k;
+        if (drawerMod != null && drawer > 0.4f && in(lx, ly, DX, DY, DW, DH)) return true;
+        scroll -= (float) verticalAmount * (CARD_H + GAP) * 0.9f;
+        scroll = Math.max(0f, Math.min(maxScroll(ModuleManager.of(tab).size()), scroll));
+        return true;
+    }
+
     private void drawSidebar(DrawContext c, float lx, float ly, float dt) {
         int acc = Theme.opaque(Theme.accent());
         // разделитель
@@ -216,7 +264,7 @@ public final class MenuScreen extends Screen {
         // логотип и название
         Draw.badge(c, 20f, 26f, 32f, acc);
         Fonts.draw(c, "Enka Visuals", 62f, 30f, 16f, Theme.opaque(Theme.FG));
-        Fonts.draw(c, "v1.6.0", 62f, 52f, 11f, Theme.muted());
+        Fonts.draw(c, "v1.7.0", 62f, 52f, 11f, Theme.muted());
         Draw.rect(c, 20f, 88f, SB - 40f, 1f, Theme.argb(Theme.FG, 0.07f));
 
         for (int i = 0; i < 4; i++) {
@@ -337,7 +385,7 @@ public final class MenuScreen extends Screen {
     // =================================================================== панель настроек
 
     private static float rowH(Setting s) {
-        return s.type == Setting.Type.SLIDER ? 48f : 38f;
+        return s.type == Setting.Type.SLIDER ? 44f : 36f;
     }
 
     /** Режимы показываем сегментами, если они помещаются в строке, иначе - переключателем со стрелками. */
@@ -452,6 +500,7 @@ public final class MenuScreen extends Screen {
     private void switchTab(Category c) {
         if (tab == c) return;
         tab = c;
+        scroll = 0f;
         enter = 0f;
         drawerMod = null;
         Compat.uiClick(1.25f);
@@ -519,7 +568,8 @@ public final class MenuScreen extends Screen {
         for (int i = 0; i < list.size(); i++) {
             Module m = list.get(i);
             float x = CX + (i % 2) * (CARD_W + CGAP);
-            float y = GRID_Y + (i / 2) * (CARD_H + GAP);
+            float y = cardY(i);
+            if (cardVis(y) <= 0.6f || ly < GRID_Y || ly > VIEW_BOTTOM) continue;
             if (!in(lx, ly, x, y, CARD_W, CARD_H)) continue;
             if (pr) {
                 openDrawer(m);

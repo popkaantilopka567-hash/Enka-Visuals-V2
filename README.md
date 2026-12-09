@@ -10,7 +10,7 @@
 - Настройки: `config/enkavisuals.json`.
 
 ## Модули
-Visuals: Crosshair, Hit Flash, Low HP Vignette, Hit Particles, Jump Rings, Ambient Particles, Target Marker, Hit Effects, Hand Animations, Custom Fog, Particle Bloom, Hit Sound. Частицы, кольца и маркер рисуются текстурами из Enka Assets (`assets/enkavisuals/textures/fx/`), окрашиваются акцентным цветом; ванильные частицы не используются.
+Visuals: Crosshair, Hit Flash, Low HP Vignette, Hit Particles, Jump Rings, Ambient Particles, Target Marker, Hit Effects, Hand Animations, Custom Fog, Particle Bloom, Aspect Ratio, Hit Color, Hitbox Customizer, China Hat, Nimbus, Trails, Full Bright, Time Changer, Render Tweaks, Hit Sound. HUD: + Cooldowns. Частицы, кольца и маркер рисуются текстурами из Enka Assets (`assets/enkavisuals/textures/fx/`), окрашиваются акцентным цветом; ванильные частицы не используются.
 HUD: Watermark, Keystrokes (CPS), Armor HUD, Potions, Coordinates, Target HUD, Death Marker, Combo, Reach Display.
 Utilities: цвет акцента (5 пресетов), клавиша меню, масштаб HUD и меню, скорость анимаций, UI-звуки, свечение меню.
 
@@ -37,7 +37,7 @@ RenderUtil.outline(ctx, x, y, w, h, 12, 1f, 0x30F9F3E8);
 ```
 ./gradlew build        # Windows: gradlew.bat build
 ```
-Готовый файл: `build/libs/enka-visuals-1.6.0.jar` (не `-sources`). Положить в `mods/` вместе с Fabric API 0.141.3+1.21.11.
+Готовый файл: `build/libs/enka-visuals-1.7.0.jar` (не `-sources`). Положить в `mods/` вместе с Fabric API 0.141.3+1.21.11.
 
 Без установки Java: залить папку в репозиторий GitHub - Actions соберёт jar (вкладка Actions -> build -> Artifacts).
 
@@ -47,8 +47,14 @@ RenderUtil.outline(ctx, x, y, w, h, 12, 1f, 0x30F9F3E8);
 
 ## Миксины (1.6.0)
 
-Мод использует три небольших клиентских миксина (`enkavisuals.mixins.json`, все с `require = 0`, поэтому при несовпадении имён в другой версии игра не вылетает, просто функция не работает):
+Мод использует небольшие клиентские миксины (`enkavisuals.mixins.json`, все с `require = 0`, поэтому при несовпадении имён в другой версии игра не вылетает, просто функция не работает):
 
 - `HeldItemRendererMixin` - Hand Animations: выключает ванильный замах и применяет свой (9 стилей, длительность, XYZ, масштаб).
 - `FogModifierMixin` - Custom Fog: сгущает воздушный туман (только ближе, никогда не дальше ванильного).
 - `FogRendererMixin` - Custom Fog: подкрашивает цвет тумана.
+- `OverlayTextureMixin` - Hit Color: цвет вспышки урона на сущностях.
+- `GameRendererMixin` - Aspect Ratio (растяжение проекции), Render Tweaks (тряска от урона, анимация тотема).
+- `OverlayRendererMixin` - Render Tweaks: огонь на экране.
+- `WorldPropertiesMixin` - Time Changer: время суток только для отрисовки.
+
+Что из Pulse Visuals сознательно не добавлено: Tracer Lines (линии к игрокам сквозь стены = ESP, нечестное преимущество) и всё из автоматизации (AutoEat, AutoPotion, Key Mouse и т.п.) - это уже не визуалы.

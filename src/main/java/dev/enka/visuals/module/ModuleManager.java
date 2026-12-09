@@ -52,8 +52,8 @@ public final class ModuleManager {
                 .add(Setting.slider("density", "Density", 1, 10, 1, 3))
                 .add(Setting.slider("size", "Size", 0.05f, 0.4f, 0.01f, 0.14f)));
 
-        reg(new Module("targetmark", "Target Marker", "Spinning mark on the entity you attacked", Category.VISUALS, true, true)
-                .add(Setting.mode("style", "Style", 0, "Spiral", "Petals", "Burst"))
+        reg(new Module("targetmark", "Target Marker", "Target ESP: spiral, circle, orbit or ghost on the entity you attacked", Category.VISUALS, true, true)
+                .add(Setting.mode("style", "Style", 0, dev.enka.visuals.fx.WorldFx.TARGET_STYLES))
                 .add(Setting.slider("size", "Size", 0.5f, 2.0f, 0.1f, 1.0f))
                 .add(Setting.slider("speed", "Spin speed", 0, 6, 0.5f, 1.5f))
                 .add(Setting.slider("opacity", "Opacity", 20, 100, 5, 90))
@@ -85,6 +85,49 @@ public final class ModuleManager {
                 .add(Setting.slider("radius", "Radius", 0.6f, 2.0f, 0.1f, 1.0f))
                 .add(Setting.slider("whiteness", "Hot core", 0, 100, 5, 25)));
 
+        reg(new Module("aspect", "Aspect Ratio", "Stretched resolution look (4:3, 5:4, 16:10 or custom)", Category.VISUALS, true, false)
+                .add(Setting.mode("ratio", "Ratio", 1, "Native", "4:3", "5:4", "16:10", "Custom"))
+                .add(Setting.slider("stretch", "Custom stretch", 1.0f, 1.6f, 0.02f, 1.2f)));
+
+        reg(new Module("hitcolor", "Hit Color", "Own colour for the damage flash on entities", Category.VISUALS, true, false)
+                .add(Setting.mode("color", "Color", 0, "Accent", "White", "Pink", "Mint", "Lilac"))
+                .add(Setting.slider("opacity", "Opacity", 20, 90, 5, 60)));
+
+        reg(new Module("hitbox", "Hitbox Customizer", "Coloured hitboxes of visible entities, full or corners", Category.VISUALS, true, false)
+                .add(Setting.mode("style", "Style", 0, "Full", "Corners"))
+                .add(Setting.slider("width", "Line width", 1, 5, 0.5f, 2))
+                .add(Setting.slider("opacity", "Opacity", 20, 100, 5, 80))
+                .add(Setting.slider("range", "Range", 4, 32, 1, 16))
+                .add(Setting.bool("players", "Players only", true))
+                .add(Setting.bool("look", "Look direction", false)));
+
+        reg(new Module("chinahat", "China Hat", "Glowing cone hat on your character (third person)", Category.VISUALS, true, false)
+                .add(Setting.slider("size", "Size", 0.6f, 1.6f, 0.05f, 1.0f))
+                .add(Setting.slider("spin", "Spin", 0, 4, 0.25f, 0.5f))
+                .add(Setting.slider("opacity", "Opacity", 20, 100, 5, 85)));
+
+        reg(new Module("nimbus", "Nimbus", "Angel halo above your head (third person)", Category.VISUALS, true, false)
+                .add(Setting.slider("size", "Size", 0.6f, 1.6f, 0.05f, 1.0f))
+                .add(Setting.slider("opacity", "Opacity", 20, 100, 5, 90)));
+
+        reg(new Module("trails", "Trails", "Glowing trail under your feet", Category.VISUALS, true, false)
+                .add(Setting.slider("length", "Length (s)", 0.3f, 3.0f, 0.1f, 1.2f))
+                .add(Setting.slider("width", "Width", 0.5f, 2.0f, 0.1f, 1.0f))
+                .add(Setting.bool("sparkles", "Sparkles", true)));
+
+        reg(new Module("fullbright", "Full Bright", "Brightness above the vanilla slider", Category.VISUALS, true, false)
+                .add(Setting.slider("level", "Level", 10, 100, 5, 100)));
+
+        reg(new Module("timechanger", "Time Changer", "Visual time of day, only on your screen", Category.VISUALS, true, false)
+                .add(Setting.mode("time", "Time", 2, "Morning", "Noon", "Sunset", "Night", "Dawn", "Custom"))
+                .add(Setting.slider("custom", "Custom (×1000 ticks)", 0, 24, 0.5f, 13)));
+
+        reg(new Module("rendertweaks", "Render Tweaks", "Hide fire overlay, hurt shake, totem animation, boss bar", Category.VISUALS, true, false)
+                .add(Setting.bool("fire", "Hide fire overlay", true))
+                .add(Setting.bool("hurtshake", "No hurt shake", true))
+                .add(Setting.bool("totem", "Hide totem animation", false))
+                .add(Setting.bool("bossbar", "Hide boss bar", false)));
+
         reg(new Module("hitsound", "Hit Sound", "Custom sound when you hit a mob or player", Category.VISUALS, true, false)
                 .add(Setting.mode("sound", "Sound", 0, "Chime", "Orb", "Click", "Bell"))
                 .add(Setting.slider("volume", "Volume", 0.1f, 1.5f, 0.1f, 0.8f))
@@ -109,6 +152,8 @@ public final class ModuleManager {
         reg(new Module("coords", "Coordinates", "XYZ and facing direction", Category.HUD, true, true)
                 .add(Setting.bool("direction", "Direction", true))
                 .add(Setting.mode("decimals", "Decimals", 0, "0", "1")));
+
+        reg(new Module("cooldowns", "Cooldowns", "Item cooldowns (pearl, chorus...) with progress", Category.HUD, true, true));
 
         reg(new Module("target", "Target HUD", "Health of the entity you are looking at", Category.HUD, true, true));
 

@@ -27,6 +27,7 @@ public final class WorldFx {
     public static final String[] RING_TEX = {"impact_18", "impact_3", "target_13", "target_17", "target_20", "target_6"};
     public static final String[] AMBIENT_TEX = {"dingbats_489", "dingbats_474", "dingbats_379", "dingbats_493", "shape_star_16", "shape_star_3"};
     public static final String[] TARGET_TEX = {"spiral_18", "spiral_27", "spiral_39"};
+    public static final String[] TARGET_STYLES = {"Spiral", "Petals", "Burst", "Circle", "Orbit", "Ghost"};
 
     private static final int MAX = 450;
     private static final Random RNG = new Random();
@@ -171,6 +172,7 @@ public final class WorldFx {
         LIST.clear();
         HITS.clear();
         markTarget = null;
+        TRAIL.clear();
     }
 
     public static void render(DrawContext ctx) {
@@ -196,7 +198,8 @@ public final class WorldFx {
         float fbH = mc.getWindow().getFramebufferHeight();
         double fov = Math.toRadians(mc.options.getFov().getValue());
         float focal = (float) (fbH * 0.5 / Math.tan(fov * 0.5));
-        Proj pr = new Proj(cp, fwd, right, up, fbW * 0.5f, fbH * 0.5f, focal);
+        Proj pr = new Proj(cp, fwd, right, up, fbW * 0.5f, fbH * 0.5f, focal, AspectRatio.factor());
+        float td = Compat.tickDelta();
 
         int accent = Theme.accent() & 0xFFFFFF;
 
@@ -242,6 +245,13 @@ public final class WorldFx {
 
         if (ModuleManager.on("hitanim")) renderHits(ctx, pr, dt, accent, fbH);
         else HITS.clear();
+
+        if (ModuleManager.on("hitbox")) renderHitboxes(ctx, pr, td, accent, fbH);
+        if (ModuleManager.on("trails")) renderTrail(ctx, pr, dt, td, accent, fbH);
+        else TRAIL.clear();
+        if (ModuleManager.on("chinahat")) renderChinaHat(ctx, pr, td, accent, fbH);
+        if (ModuleManager.on("nimbus")) renderNimbus(ctx, pr, td, accent, fbH);
+        cosmeticTime += dt;
 
         if (ModuleManager.on("targetmark")) renderMark(ctx, pr, dt, accent);
         else markAlpha = 0f;
@@ -352,14 +362,201 @@ public final class WorldFx {
         markAge += dt;
         float h = Math.max(markTarget.getHeight(), 0.8f);
         float size = h * 0.55f * m.num("size") * (1f + 0.05f * (float) Math.sin(markAge * 3.0));
-        String tex = TARGET_TEX[Math.min(m.mode("style"), TARGET_TEX.length - 1)];
+        int style = m.mode("style");
         float spin = markAge * m.num("speed");
-        sprite(ctx, pr, id(tex), markPos.x, markPos.y, markPos.z, size, spin, false, accent, markAlpha * m.num("opacity") / 100f);
+        float alpha = markAlpha * m.num("opacity") / 100f;
+        float w = Math.max(markTarget.getWidth(), 0.5f);
+        double feet = markPos.y - markTarget.getHeight() * 0.5;
+        switch (style) {
+            case 3 -> // Circle: кольцо под ногами
+                    sprite(ctx, pr, id("target_13"), markPos.x, feet + 0.04, markPos.z, w * 1.1f * m.num("size"), spin, true, accent, alpha);
+            case 4 -> { // Orbit: три огонька по орбите на уровне груди
+                float r = w * 0.95f * m.num("size");
+                for (int i = 0; i < 3; i++) {
+                    double a = spin * 1.6 + i * Math.PI * 2 / 3;
+                    double yy = markPos.y + Math.sin(markAge * 2.2 + i) * markTarget.getHeight() * 0.25;
+                    sprite(ctx, pr, id("dingbats_489"), markPos.x + Math.cos(a) * r, yy, markPos.z + Math.sin(a) * r,
+                            0.13f * m.num("size"), (float) a, false, accent, alpha);
+                }
+            }
+            case 5 -> { // Ghost: спираль из огоньков, бегущая вверх-вниз
+                float r = w * 0.8f * m.num("size");
+                float hh = markTarget.getHeight();
+                for (int i = 0; i < 10; i++) {
+                    double ph = markAge * 1.4 - i * 0.07;
+                    double a = spin * 2.0 - i * 0.35;
+                    double yy = feet + (0.5 + 0.5 * Math.sin(ph)) * hh;
+                    float fa = alpha * (1f - i / 10f);
+                    sprite(ctx, pr, id("dingbats_489"), markPos.x + Math.cos(a) * r, yy, markPos.z + Math.sin(a) * r,
+                            0.11f * m.num("size") * (1f - i / 14f), 0f, false, accent, fa);
+                }
+            }
+            default -> {
+                String tex = TARGET_TEX[Math.min(style, TARGET_TEX.length - 1)];
+                sprite(ctx, pr, id(tex), markPos.x, markPos.y, markPos.z, size, spin, false, accent, alpha);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ 3D-линии
+
+    private static boolean bloomOn() {
+        return ModuleManager.on("bloom");
+    }
+
+    /** Отрезок в мире. th - толщина в пикселях Full HD (масштабируется по высоте кадра). */
+    private static void line3(DrawContext ctx, Proj pr, double x1, double y1, double z1, double x2, double y2, double z2,
+                              float th, int argb, boolean glow) {
+        float[] a = pr.project(x1, y1, z1);
+        float[] b = pr.project(x2, y2, z2);
+        if (a == null || b == null) return;
+        if (glow && bloomOn()) {
+            float k = ModuleManager.get("bloom").num("strength") / 100f;
+            int ga = (int) (((argb >>> 24) & 255) * 0.22f * k);
+            if (ga > 1) Draw.line(ctx, a[0], a[1], b[0], b[1], th * 4.5f, (ga << 24) | (argb & 0xFFFFFF));
+        }
+        Draw.line(ctx, a[0], a[1], b[0], b[1], th, argb);
+    }
+
+    private static boolean thirdPerson() {
+        return !MinecraftClient.getInstance().options.getPerspective().isFirstPerson();
+    }
+
+    // ------------------------------------------------------------------ Hitbox Customizer
+
+    private static void renderHitboxes(DrawContext ctx, Proj pr, float td, int accent, float fbH) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        Module m = ModuleManager.get("hitbox");
+        float u = fbH / 1080f;
+        float th = m.num("width") * u;
+        int col = Theme.argb(accent, m.num("opacity") / 100f);
+        boolean corners = m.mode("style") == 1;
+        double maxD = m.num("range");
+        for (net.minecraft.entity.Entity e : mc.world.getEntities()) {
+            if (!(e instanceof LivingEntity le) || !le.isAlive() || e == mc.player) continue;
+            if (e.squaredDistanceTo(mc.player) > maxD * maxD) continue;
+            if (m.bool("players") && !(e instanceof net.minecraft.entity.player.PlayerEntity)) continue;
+            // legit: только то, что игрок видит сам (как ванильные F3+B, без показа сквозь стены)
+            if (!mc.player.canSee(e)) continue;
+            Vec3d p = e.getLerpedPos(td);
+            double hw = e.getWidth() / 2.0, h = e.getHeight();
+            box(ctx, pr, p.x - hw, p.y, p.z - hw, p.x + hw, p.y + h, p.z + hw, th, col, corners);
+            if (m.bool("look")) {
+                Vec3d eye = new Vec3d(p.x, p.y + e.getStandingEyeHeight(), p.z);
+                Vec3d dir = e.getRotationVec(td);
+                line3(ctx, pr, eye.x, eye.y, eye.z, eye.x + dir.x * 1.6, eye.y + dir.y * 1.6, eye.z + dir.z * 1.6, th, col, true);
+            }
+        }
+    }
+
+    private static void box(DrawContext ctx, Proj pr, double x0, double y0, double z0, double x1, double y1, double z1,
+                            float th, int col, boolean corners) {
+        double[] xs = {x0, x1}, ys = {y0, y1}, zs = {z0, z1};
+        double fx = corners ? (x1 - x0) * 0.25 : (x1 - x0);
+        double fy = corners ? (y1 - y0) * 0.2 : (y1 - y0);
+        double fz = corners ? (z1 - z0) * 0.25 : (z1 - z0);
+        for (int i = 0; i < 2; i++) {
+            for (int j = 0; j < 2; j++) {
+                for (int k = 0; k < 2; k++) {
+                    double x = xs[i], y = ys[j], z = zs[k];
+                    double sx = i == 0 ? 1 : -1, sy = j == 0 ? 1 : -1, sz = k == 0 ? 1 : -1;
+                    // из каждого угла по трём осям; при полном боксе каждое ребро рисуется только один раз
+                    if (corners || i == 0) line3(ctx, pr, x, y, z, x + sx * fx, y, z, th, col, true);
+                    if (corners || j == 0) line3(ctx, pr, x, y, z, x, y + sy * fy, z, th, col, true);
+                    if (corners || k == 0) line3(ctx, pr, x, y, z, x, y, z + sz * fz, th, col, true);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ косметика: China Hat, Nimbus, Trails
+
+    private static float cosmeticTime;
+    private static final java.util.ArrayDeque<double[]> TRAIL = new java.util.ArrayDeque<>();
+
+    private static void renderChinaHat(DrawContext ctx, Proj pr, float td, int accent, float fbH) {
+        if (!thirdPerson()) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        Module m = ModuleManager.get("chinahat");
+        Vec3d p = mc.player.getLerpedPos(td);
+        float sz = m.num("size");
+        double baseY = p.y + mc.player.getHeight() + 0.02;
+        double apexY = baseY + 0.32 * sz;
+        double r = 0.62 * sz;
+        float u = fbH / 1080f;
+        float op = m.num("opacity") / 100f;
+        int n = 48;
+        float rot = cosmeticTime * m.num("spin");
+        int top = Theme.lerp(accent & 0xFFFFFF, 0xFFFFFF, 0.35f) & 0xFFFFFF;
+        for (int i = 0; i < n; i++) {
+            double a0 = rot + i * Math.PI * 2 / n, a1 = rot + (i + 1) * Math.PI * 2 / n;
+            double x0 = p.x + Math.cos(a0) * r, z0 = p.z + Math.sin(a0) * r;
+            double x1 = p.x + Math.cos(a1) * r, z1 = p.z + Math.sin(a1) * r;
+            // заливка конуса веером полупрозрачных линий + яркий край
+            line3(ctx, pr, p.x, apexY, p.z, x0, baseY, z0, 7f * u, Theme.argb(i % 2 == 0 ? accent : top, 0.10f * op), false);
+            line3(ctx, pr, x0, baseY, z0, x1, baseY, z1, 2.2f * u, Theme.argb(accent, 0.9f * op), true);
+        }
+    }
+
+    private static void renderNimbus(DrawContext ctx, Proj pr, float td, int accent, float fbH) {
+        if (!thirdPerson()) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        Module m = ModuleManager.get("nimbus");
+        Vec3d p = mc.player.getLerpedPos(td);
+        double y = p.y + mc.player.getHeight() + 0.28 + Math.sin(cosmeticTime * 2.0) * 0.03;
+        double r = 0.28 * m.num("size");
+        float u = fbH / 1080f;
+        int col = Theme.argb(Theme.lerp(accent & 0xFFFFFF, 0xFFFFFF, 0.25f) & 0xFFFFFF, m.num("opacity") / 100f);
+        int n = 40;
+        for (int i = 0; i < n; i++) {
+            double a0 = i * Math.PI * 2 / n, a1 = (i + 1) * Math.PI * 2 / n;
+            line3(ctx, pr, p.x + Math.cos(a0) * r, y, p.z + Math.sin(a0) * r,
+                    p.x + Math.cos(a1) * r, y, p.z + Math.sin(a1) * r, 3.2f * u, col, true);
+        }
+    }
+
+    private static void renderTrail(DrawContext ctx, Proj pr, float dt, float td, int accent, float fbH) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        Module m = ModuleManager.get("trails");
+        float life = m.num("length");
+        Vec3d p = mc.player.getLerpedPos(td);
+        double now = cosmeticTime;
+        double[] last = TRAIL.peekLast();
+        if (last == null || (p.x - last[0]) * (p.x - last[0]) + (p.z - last[2]) * (p.z - last[2]) + (p.y - last[1]) * (p.y - last[1]) > 0.0025) {
+            TRAIL.addLast(new double[]{p.x, p.y + 0.05, p.z, now});
+            if (m.bool("sparkles") && RNG.nextFloat() < 0.25f && LIST.size() < MAX) {
+                Fx f = new Fx();
+                f.tex = id("dingbats_489");
+                f.x = p.x + (RNG.nextDouble() - 0.5) * 0.4;
+                f.y = p.y + 0.1 + RNG.nextDouble() * 0.3;
+                f.z = p.z + (RNG.nextDouble() - 0.5) * 0.4;
+                f.vy = 0.15;
+                f.life = 0.8f;
+                f.size0 = 0.07f;
+                f.size1 = 0f;
+                f.spin = 2f;
+                f.alphaMax = 0.9f;
+                LIST.add(f);
+            }
+        }
+        while (!TRAIL.isEmpty() && now - TRAIL.peekFirst()[3] > life) TRAIL.pollFirst();
+        if (TRAIL.size() > 400) TRAIL.pollFirst();
+        float u = fbH / 1080f;
+        double[] prev = null;
+        for (double[] q : TRAIL) {
+            if (prev != null) {
+                float t = (float) ((now - q[3]) / life);
+                float a = (1f - t) * 0.85f;
+                line3(ctx, pr, prev[0], prev[1], prev[2], q[0], q[1], q[2], (2f + 5f * (1f - t)) * u * m.num("width"),
+                        Theme.argb(accent, a), true);
+            }
+            prev = q;
+        }
     }
 
     // ------------------------------------------------------------------ проекция
 
-    private record Proj(Vec3d cam, Vec3d fwd, Vec3d right, Vec3d up, float cx, float cy, float focal) {
+    private record Proj(Vec3d cam, Vec3d fwd, Vec3d right, Vec3d up, float cx, float cy, float focal, float aspectK) {
         /** Возвращает {sx, sy, depth}; depth <= 0.05 - позади камеры. */
         float[] project(double x, double y, double z) {
             double dx = x - cam.x, dy = y - cam.y, dz = z - cam.z;
@@ -367,7 +564,7 @@ public final class WorldFx {
             if (d < 0.05) return null;
             double sx = dx * right.x + dy * right.y + dz * right.z;
             double sy = dx * up.x + dy * up.y + dz * up.z;
-            return new float[]{(float) (cx + focal * sx / d), (float) (cy - focal * sy / d), (float) d};
+            return new float[]{(float) (cx + focal * aspectK * sx / d), (float) (cy - focal * sy / d), (float) d};
         }
     }
 

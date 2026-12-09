@@ -44,6 +44,7 @@ public final class Effects {
 
     public static void init() {
         ClientTickEvents.END_CLIENT_TICK.register(Effects::tick);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(dev.enka.visuals.fx.FullBright::restore);
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             onAttack(player, world, entity, hit);
             return ActionResult.PASS;
@@ -67,6 +68,8 @@ public final class Effects {
 
     private static void tick(MinecraftClient mc) {
         pollMenuKey(mc);
+        dev.enka.visuals.fx.HitColor.tick();
+        dev.enka.visuals.fx.FullBright.tick(mc);
 
         ClientPlayerEntity p = mc.player;
         if (p == null || mc.world == null) {
