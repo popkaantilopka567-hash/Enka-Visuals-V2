@@ -216,7 +216,7 @@ public final class MenuScreen extends Screen {
         // логотип и название
         Draw.badge(c, 20f, 26f, 32f, acc);
         Fonts.draw(c, "Enka Visuals", 62f, 30f, 16f, Theme.opaque(Theme.FG));
-        Fonts.draw(c, "v1.5.0", 62f, 52f, 11f, Theme.muted());
+        Fonts.draw(c, "v1.6.0", 62f, 52f, 11f, Theme.muted());
         Draw.rect(c, 20f, 88f, SB - 40f, 1f, Theme.argb(Theme.FG, 0.07f));
 
         for (int i = 0; i < 4; i++) {

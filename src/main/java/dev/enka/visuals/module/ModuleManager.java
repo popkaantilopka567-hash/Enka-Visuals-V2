@@ -64,18 +64,26 @@ public final class ModuleManager {
                 .add(Setting.slider("size", "Size", 0.5f, 2.0f, 0.1f, 1.0f))
                 .add(Setting.slider("opacity", "Opacity", 20, 100, 5, 90)));
 
-        reg(new Module("handanim", "Hand Animations", "First-person swing styles and hand position (X/Y/Z)", Category.VISUALS, true, true)
-                .add(Setting.mode("style", "Swing", 1, "Vanilla", "Smooth", "Slash", "Punch", "Chop", "Whip"))
+        reg(new Module("handanim", "Hand Animations", "Replaces the first-person swing: 9 styles, speed, X/Y/Z and scale", Category.VISUALS, true, true)
+                .add(Setting.mode("style", "Swing", 1, dev.enka.visuals.effects.HandAnim.STYLES))
+                .add(Setting.slider("duration", "Duration (ms)", 120, 700, 10, 320))
                 .add(Setting.slider("intensity", "Intensity", 0.3f, 2.0f, 0.1f, 1.0f))
                 .add(Setting.slider("x", "Offset X", -0.5f, 0.5f, 0.05f, 0f))
                 .add(Setting.slider("y", "Offset Y", -0.5f, 0.5f, 0.05f, 0f))
-                .add(Setting.slider("z", "Offset Z", -0.5f, 0.5f, 0.05f, 0f)));
+                .add(Setting.slider("z", "Offset Z", -0.5f, 0.5f, 0.05f, 0f))
+                .add(Setting.slider("scale", "Item scale", 0.5f, 1.5f, 0.05f, 1.0f)));
 
-        reg(new Module("customfog", "Custom Fog", "Coloured haze along the horizon (cosmetic, no visibility gain)", Category.VISUALS, true, false)
-                .add(Setting.mode("style", "Color", 0, "Accent", "Mist", "Dusk", "Crimson", "Aurora"))
-                .add(Setting.slider("density", "Density", 5, 100, 5, 40))
-                .add(Setting.slider("height", "Height", 10, 100, 5, 50))
-                .add(Setting.bool("animate", "Breathing", true)));
+        reg(new Module("customfog", "Custom Fog", "Real coloured world fog with depth (only denser, never clearer)", Category.VISUALS, true, false)
+                .add(Setting.mode("color", "Color", 0, "Accent", "Mist", "Dusk", "Crimson", "Aurora", "Vanilla"))
+                .add(Setting.slider("density", "Density", 5, 100, 5, 45))
+                .add(Setting.slider("start", "Start", 0, 90, 5, 25))
+                .add(Setting.slider("tint", "Tint", 0, 100, 5, 60))
+                .add(Setting.bool("sky", "Fog the sky", false)));
+
+        reg(new Module("bloom", "Particle Bloom", "Soft additive glow on particles, rings and markers", Category.VISUALS, true, true)
+                .add(Setting.slider("strength", "Strength", 10, 100, 5, 60))
+                .add(Setting.slider("radius", "Radius", 0.6f, 2.0f, 0.1f, 1.0f))
+                .add(Setting.slider("whiteness", "Hot core", 0, 100, 5, 25)));
 
         reg(new Module("hitsound", "Hit Sound", "Custom sound when you hit a mob or player", Category.VISUALS, true, false)
                 .add(Setting.mode("sound", "Sound", 0, "Chime", "Orb", "Click", "Bell"))

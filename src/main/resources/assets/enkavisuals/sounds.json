@@ -1,0 +1,7 @@
+{
+  "ui_click": {
+    "sounds": [
+      { "name": "enkavisuals:ui_typewriter", "volume": 1.0 }
+    ]
+  }
+}

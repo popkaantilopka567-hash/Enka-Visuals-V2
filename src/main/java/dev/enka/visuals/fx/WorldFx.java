@@ -5,6 +5,7 @@ import dev.enka.visuals.module.ModuleManager;
 import dev.enka.visuals.render.Pipelines;
 import dev.enka.visuals.ui.Draw;
 import dev.enka.visuals.ui.Theme;
+import dev.enka.visuals.util.Compat;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.Camera;
@@ -41,7 +42,6 @@ public final class WorldFx {
 
     // анимации попадания
     private static final ArrayList<Hit> HITS = new ArrayList<>();
-    private static float fogTime;
 
     private WorldFx() {
     }
@@ -60,8 +60,10 @@ public final class WorldFx {
         boolean fadeNear;
     }
 
+    private static final java.util.HashMap<String, Identifier> IDS = new java.util.HashMap<>();
+
     private static Identifier id(String n) {
-        return Identifier.of("enkavisuals", "textures/fx/" + n + ".png");
+        return IDS.computeIfAbsent(n, k -> Identifier.of("enkavisuals", "textures/fx/" + k + ".png"));
     }
 
     // ------------------------------------------------------------------ спавн
@@ -182,7 +184,7 @@ public final class WorldFx {
         lastNs = now;
 
         Camera cam = mc.gameRenderer.getCamera();
-        Vec3d cp = cam.getCameraPos();
+        Vec3d cp = Compat.cameraPos(cam);
         double yaw = Math.toRadians(cam.getYaw()), pitch = Math.toRadians(cam.getPitch());
         double cyw = Math.cos(yaw), syw = Math.sin(yaw), cpt = Math.cos(pitch), spt = Math.sin(pitch);
         Vec3d fwd = new Vec3d(-syw * cpt, -spt, cyw * cpt);
@@ -200,8 +202,6 @@ public final class WorldFx {
 
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().scale(1f / gs, 1f / gs);
-
-        if (ModuleManager.on("customfog")) fog(ctx, fbW, fbH, focal, (float) pitch, accent, dt);
 
         for (int i = LIST.size() - 1; i >= 0; i--) {
             Fx f = LIST.get(i);
@@ -249,38 +249,6 @@ public final class WorldFx {
         ctx.getMatrices().popMatrix();
     }
 
-    // ------------------------------------------------------------------ туман
-
-    private static final int[] FOG_COLORS = {-1, 0xDCE3EA, 0xB48AC8, 0xC1273F, 0x7FE0C8};
-
-    /**
-     * Кастомный туман без миксинов: цветная дымка с максимумом у линии горизонта и лёгкой подцветкой кадра.
-     * Только косметика: видимость не улучшает (дальность прорисовки и ванильный туман не трогаются).
-     */
-    private static void fog(DrawContext ctx, float w, float h, float focal, float pitch, int accent, float dt) {
-        Module m = ModuleManager.get("customfog");
-        int style = m.mode("style");
-        int rgb = FOG_COLORS[Math.min(style, FOG_COLORS.length - 1)];
-        if (rgb == -1) rgb = accent;
-        float density = m.num("density") / 100f;
-        float band = h * (0.18f + 0.5f * m.num("height") / 100f);
-        fogTime += dt;
-        float breathe = m.bool("animate") ? 1f + 0.12f * (float) Math.sin(fogTime * 0.6) : 1f;
-        float tn = (float) Math.tan(Math.max(-1.45f, Math.min(1.45f, pitch)));
-        float hy = h * 0.5f - focal * tn;
-        if (hy < -band || hy > h + band) {
-            Draw.rect(ctx, 0, 0, w, h, Theme.argb(rgb, 0.10f * density));
-            return;
-        }
-        Draw.rect(ctx, 0, 0, w, h, Theme.argb(rgb, 0.10f * density));
-        float peak = Math.min(0.85f, 0.55f * density * breathe);
-        int clear = Theme.argb(rgb, 0f);
-        int mid = Theme.argb(rgb, peak);
-        float top = Math.max(0f, hy - band), bot = Math.min(h, hy + band);
-        if (hy > top) Draw.vgrad(ctx, 0, top, w, hy - top, clear, mid);
-        if (bot > hy) Draw.vgrad(ctx, 0, hy, w, bot - hy, mid, clear);
-    }
-
     // ------------------------------------------------------------------ анимации попадания
 
     private static void renderHits(DrawContext ctx, Proj pr, float dt, int accent, float fbH) {
@@ -288,6 +256,8 @@ public final class WorldFx {
         float size = m.num("size");
         float op = m.num("opacity") / 100f;
         float u = fbH / 1080f;
+        boolean bloom = ModuleManager.on("bloom");
+        float bloomK = bloom ? ModuleManager.get("bloom").num("strength") / 100f : 0f;
         for (int i = HITS.size() - 1; i >= 0; i--) {
             Hit hit = HITS.get(i);
             hit.age += dt;
@@ -300,6 +270,7 @@ public final class WorldFx {
             float fade = (1f - t) * Math.min(1f, t * 14f) * op;
             int core = Theme.argb(0xFFFFFF, fade);
             int col = Theme.argb(accent, fade);
+            int glow = Theme.argb(accent, fade * bloomK * 0.22f);
 
             if (hit.style == 3) {
                 // хитмаркер у прицела
@@ -311,6 +282,7 @@ public final class WorldFx {
                     float sx = (k & 1) == 0 ? -1 : 1, sy = (k & 2) == 0 ? -1 : 1;
                     float x1 = cx + sx * gap, y1 = cy + sy * gap;
                     float x2 = cx + sx * (gap + len), y2 = cy + sy * (gap + len);
+                    if (bloom) Draw.line(ctx, x1, y1, x2, y2, th * 4f, glow);
                     Draw.line(ctx, x1, y1, x2, y2, th + 2f * u, col);
                     Draw.line(ctx, x1, y1, x2, y2, th * 0.6f, core);
                 }
@@ -340,6 +312,7 @@ public final class WorldFx {
                         float taper = 1f - Math.abs(k - 1) * 0.35f;
                         float x1 = c[0] + dx * L * tail + ox, y1 = c[1] + dy * L * tail + oy;
                         float x2 = c[0] + dx * L * head + ox, y2 = c[1] + dy * L * head + oy;
+                        if (bloom) Draw.line(ctx, x1, y1, x2, y2, (5f * u * taper + 2f) * 3.5f, glow);
                         Draw.line(ctx, x1, y1, x2, y2, 5f * u * taper + 2f, col);
                         Draw.line(ctx, x1, y1, x2, y2, 1.8f * u * taper + 0.8f, core);
                     }
@@ -353,6 +326,7 @@ public final class WorldFx {
                         float r1 = L * (0.30f + 0.95f * e);
                         float dx = (float) Math.cos(a), dy = (float) Math.sin(a);
                         float th = (4f * (1f - t) + 1f) * u;
+                        if (bloom) Draw.line(ctx, c[0] + dx * r0, c[1] + dy * r0, c[0] + dx * r1, c[1] + dy * r1, th * 4f, glow);
                         Draw.line(ctx, c[0] + dx * r0, c[1] + dy * r0, c[0] + dx * r1, c[1] + dy * r1, th, col);
                     }
                     Draw.blob(ctx, c[0], c[1], L * 0.5f * (1f - t), accent, fade * 0.6f);
@@ -428,13 +402,35 @@ public final class WorldFx {
         if (ext > pr.cx * 8f) return;
         if (c[0] < -ext || c[0] > pr.cx * 2 + ext || c[1] < -ext || c[1] > pr.cy * 2 + ext) return;
 
+        // bloom: размытая копия текстуры (контур ужат до 160/256), рисуется аддитивно и крупнее
+        if (ModuleManager.on("bloom")) {
+            Module bm = ModuleManager.get("bloom");
+            float strength = bm.num("strength") / 100f;
+            float r = 1.6f * bm.num("radius");
+            int glowRgb = Theme.lerp(rgb & 0xFFFFFF, 0xFFFFFF, bm.num("whiteness") / 100f) & 0xFFFFFF;
+            int ga = Math.min(255, Math.max(0, (int) (alpha * strength * 255f)));
+            if (ga > 1) {
+                quad(ctx, bloomId(tex), c, ax * r, ay * r, bx * r, by * r, (ga << 24) | glowRgb, Pipelines.SPRITE_ADD);
+            }
+        }
         int argb = (Math.min(255, Math.max(0, (int) (alpha * 255f))) << 24) | (rgb & 0xFFFFFF);
-        // текстура 256x256, локальные координаты 0..256, центр 128
+        quad(ctx, tex, c, ax, ay, bx, by, argb, Pipelines.SPRITE);
+    }
+
+    private static final java.util.HashMap<Identifier, Identifier> BLOOM_IDS = new java.util.HashMap<>();
+
+    private static Identifier bloomId(Identifier tex) {
+        return BLOOM_IDS.computeIfAbsent(tex, t -> Identifier.of(t.getNamespace(), t.getPath().replace(".png", "_bloom.png")));
+    }
+
+    /** Квадрат текстуры 256x256 по центру c с экранными полуосями a и b. */
+    private static void quad(DrawContext ctx, Identifier tex, float[] c, float ax, float ay, float bx, float by,
+                             int argb, com.mojang.blaze3d.pipeline.RenderPipeline pipeline) {
         float k = 1f / 128f;
         Matrix3x2f m = new Matrix3x2f(ax * k, ay * k, bx * k, by * k, c[0] - ax - bx, c[1] - ay - by);
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().mul(m);
-        ctx.drawTexture(Pipelines.SPRITE, tex, 0, 0, 0f, 0f, 256, 256, 256, 256, 256, 256, argb);
+        ctx.drawTexture(pipeline, tex, 0, 0, 0f, 0f, 256, 256, 256, 256, 256, 256, argb);
         ctx.getMatrices().popMatrix();
     }
 }

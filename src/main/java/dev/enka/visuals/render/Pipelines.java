@@ -1,6 +1,9 @@
 package dev.enka.visuals.render;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.DestFactor;
+import com.mojang.blaze3d.platform.SourceFactor;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.render.VertexFormats;
@@ -37,6 +40,16 @@ public final class Pipelines {
             .withVertexShader(Identifier.of(NS, "core/sprite"))
             .withFragmentShader(Identifier.of(NS, "core/sprite"))
             .withSampler("Sampler0")
+            .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, VertexFormat.DrawMode.QUADS)
+            .build();
+
+    /** Аддитивный спрайт для bloom: цвет * альфа прибавляется к кадру (SRC_ALPHA, ONE). */
+    public static final RenderPipeline SPRITE_ADD = RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
+            .withLocation(Identifier.of(NS, "pipeline/sprite_add"))
+            .withVertexShader(Identifier.of(NS, "core/sprite"))
+            .withFragmentShader(Identifier.of(NS, "core/sprite"))
+            .withSampler("Sampler0")
+            .withBlend(new BlendFunction(SourceFactor.SRC_ALPHA, DestFactor.ONE))
             .withVertexFormat(VertexFormats.POSITION_TEXTURE_COLOR, VertexFormat.DrawMode.QUADS)
             .build();
 

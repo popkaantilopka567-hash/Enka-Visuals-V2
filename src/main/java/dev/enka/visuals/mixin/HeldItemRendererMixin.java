@@ -1,29 +1,38 @@
 package dev.enka.visuals.mixin;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import dev.enka.visuals.effects.HandAnim;
 import net.minecraft.client.render.item.HeldItemRenderer;
 import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.Hand;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Единственный миксин мода: добавляет к матрице руки от первого лица смещение и анимацию замаха.
- * Оба хука выбирают аргумент по типу и ничего не отправляют на сервер; если метод в другой версии
- * называется иначе, миксин просто не применится (require = 0), без вылета.
+ * Hand Animations: полностью заменяет анимацию удара от первого лица.
+ * 1) На входе в renderFirstPersonItem ванильный прогресс замаха обнуляется (ванильная анимация выключается),
+ *    а сам прогресс запоминается и запускает свою анимацию со своим таймером.
+ * 2) Сразу после applyEquipOffset (точка хвата руки) применяется своя анимация, смещение XYZ и масштаб.
+ * Чисто визуально: ничего не отправляется на сервер, тайминги ударов не меняются.
  */
 @Mixin(HeldItemRenderer.class)
 public abstract class HeldItemRendererMixin {
-    /** Прогресс замаха (4-й float: tickProgress, pitch, swingProgress, equipProgress) - только читаем. */
+    // renderFirstPersonItem(player, F tickProgress, F pitch, hand, F swingProgress, item, F equipProgress, matrices, queue, light)
     @ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), ordinal = 2, argsOnly = true, require = 0)
-    private float enka$swing(float swing) {
-        HandAnim.swing = swing;
-        return swing;
+    private float enka$swing(float swing, @Local(argsOnly = true) Hand hand, @Local(argsOnly = true) ItemStack item) {
+        return HandAnim.onSwing(hand, item, swing);
     }
 
-    @ModifyVariable(method = "renderFirstPersonItem", at = @At("HEAD"), argsOnly = true, require = 0)
-    private MatrixStack enka$matrices(MatrixStack matrices) {
-        HandAnim.apply(matrices);
-        return matrices;
+    @Inject(method = "renderFirstPersonItem",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/render/item/HeldItemRenderer;applyEquipOffset(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/util/Arm;F)V",
+                    shift = At.Shift.AFTER),
+            require = 0)
+    private void enka$afterEquip(CallbackInfo ci, @Local(argsOnly = true) MatrixStack matrices, @Local(argsOnly = true) Hand hand) {
+        HandAnim.apply(matrices, hand);
     }
 }
