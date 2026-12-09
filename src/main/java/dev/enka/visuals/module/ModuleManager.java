@@ -198,6 +198,11 @@ public final class ModuleManager {
         reg(new Module("menuglow", "Menu Glow", "Soft glow and sparkles behind the menu", Category.UTILITIES, true, true));
 
         reg(new Module("menublur", "Menu Blur", "Blurs the game behind the menu", Category.UTILITIES, true, true));
+
+        reg(new Module("menustyle", "Enka Menus", "Main menu and Minecraft settings in the Enka style", Category.UTILITIES, true, true)
+                .add(Setting.bool("title", "Custom main menu", true))
+                .add(Setting.bool("widgets", "Buttons & sliders", true))
+                .add(Setting.bool("background", "Mesh gradient background", true)));
     }
 
     private static long lastAnimNs = System.nanoTime();

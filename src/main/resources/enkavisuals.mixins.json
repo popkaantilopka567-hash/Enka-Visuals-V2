@@ -10,7 +10,12 @@
     "OverlayTextureMixin",
     "GameRendererMixin",
     "OverlayRendererMixin",
-    "WorldPropertiesMixin"
+    "WorldPropertiesMixin",
+    "MinecraftClientMixin",
+    "PressableWidgetMixin",
+    "SliderWidgetMixin",
+    "ScreenMixin",
+    "EntryListWidgetMixin"
   ],
   "injectors": {
     "defaultRequire": 0

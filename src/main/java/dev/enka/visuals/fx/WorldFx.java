@@ -575,14 +575,15 @@ public final class WorldFx {
     private static void sprite(DrawContext ctx, Proj pr, Identifier tex, double x, double y, double z,
                                float size, float rot, boolean flat, int rgb, float alpha) {
         if (alpha <= 0.004f || size <= 0.001f) return;
+        double cr = Math.cos(rot), sr = Math.sin(rot);
+        if (flat) {
+            flatSprite(ctx, pr, tex, x, y, z, new Vec3d(cr * size, 0, sr * size), new Vec3d(-sr * size, 0, cr * size), rgb, alpha);
+            return;
+        }
         float[] c = pr.project(x, y, z);
         if (c == null) return;
-        double cr = Math.cos(rot), sr = Math.sin(rot);
         Vec3d a, b;
-        if (flat) {
-            a = new Vec3d(cr * size, 0, sr * size);
-            b = new Vec3d(-sr * size, 0, cr * size);
-        } else {
+        {
             // правая ось и "вниз" экрана, повёрнутые на rot
             Vec3d r = pr.right.multiply(cr * size).add(pr.up.multiply(sr * size));
             Vec3d d = pr.right.multiply(sr * size).add(pr.up.multiply(-cr * size));
@@ -612,6 +613,66 @@ public final class WorldFx {
         }
         int argb = (Math.min(255, Math.max(0, (int) (alpha * 255f))) << 24) | (rgb & 0xFFFFFF);
         quad(ctx, tex, c, ax, ay, bx, by, argb, Pipelines.SPRITE);
+    }
+
+    /**
+     * Плоский спрайт на земле (кольца прыжка, Circle у маркера). Раньше он рисовался одним аффинным квадратом,
+     * и вблизи камеры (от первого лица, кольцо под ногами) перспектива ломалась и спрайт растягивался на весь экран.
+     * Теперь квадрат режется на сетку ячеек, каждая проецируется по своим трём углам, а ячейки за камерой
+     * отбрасываются - перспектива правильная на любом расстоянии.
+     */
+    private static void flatSprite(DrawContext ctx, Proj pr, Identifier tex, double x, double y, double z,
+                                   Vec3d a, Vec3d b, int rgb, float alpha) {
+        if (ModuleManager.on("bloom")) {
+            Module bm = ModuleManager.get("bloom");
+            float strength = bm.num("strength") / 100f;
+            double r = 1.6 * bm.num("radius");
+            int glowRgb = Theme.lerp(rgb & 0xFFFFFF, 0xFFFFFF, bm.num("whiteness") / 100f) & 0xFFFFFF;
+            int ga = Math.min(255, Math.max(0, (int) (alpha * strength * 255f)));
+            if (ga > 1) grid(ctx, pr, bloomId(tex), x, y, z, a.multiply(r), b.multiply(r), (ga << 24) | glowRgb, Pipelines.SPRITE_ADD);
+        }
+        int argb = (Math.min(255, Math.max(0, (int) (alpha * 255f))) << 24) | (rgb & 0xFFFFFF);
+        grid(ctx, pr, tex, x, y, z, a, b, argb, Pipelines.SPRITE);
+    }
+
+    private static final int GRID = 8;
+
+    private static void grid(DrawContext ctx, Proj pr, Identifier tex, double x, double y, double z, Vec3d a, Vec3d b,
+                             int argb, com.mojang.blaze3d.pipeline.RenderPipeline pipeline) {
+        int cell = 256 / GRID;
+        // проекции узлов сетки (GRID+1)^2; null - узел за камерой
+        float[][] nodes = new float[(GRID + 1) * (GRID + 1)][];
+        for (int j = 0; j <= GRID; j++) {
+            double v = -1.0 + 2.0 * j / GRID;
+            for (int i = 0; i <= GRID; i++) {
+                double u = -1.0 + 2.0 * i / GRID;
+                nodes[j * (GRID + 1) + i] = pr.project(x + a.x * u + b.x * v, y + a.y * u + b.y * v, z + a.z * u + b.z * v);
+            }
+        }
+        float limit = Math.max(pr.cx, pr.cy) * 4f;
+        float k = 1f / cell;
+        for (int j = 0; j < GRID; j++) {
+            for (int i = 0; i < GRID; i++) {
+                float[] tl = nodes[j * (GRID + 1) + i];
+                float[] tr = nodes[j * (GRID + 1) + i + 1];
+                float[] bl = nodes[(j + 1) * (GRID + 1) + i];
+                float[] br = nodes[(j + 1) * (GRID + 1) + i + 1];
+                if (tl == null || tr == null || bl == null || br == null) continue;
+                float ax = tr[0] - tl[0], ay = tr[1] - tl[1];
+                float bx = bl[0] - tl[0], by = bl[1] - tl[1];
+                if (Math.abs(ax) + Math.abs(ay) + Math.abs(bx) + Math.abs(by) > limit) continue;
+                float minX = Math.min(Math.min(tl[0], tr[0]), Math.min(bl[0], br[0]));
+                float maxX = Math.max(Math.max(tl[0], tr[0]), Math.max(bl[0], br[0]));
+                float minY = Math.min(Math.min(tl[1], tr[1]), Math.min(bl[1], br[1]));
+                float maxY = Math.max(Math.max(tl[1], tr[1]), Math.max(bl[1], br[1]));
+                if (maxX < 0 || maxY < 0 || minX > pr.cx * 2 || minY > pr.cy * 2) continue;
+                Matrix3x2f m = new Matrix3x2f(ax * k, ay * k, bx * k, by * k, tl[0], tl[1]);
+                ctx.getMatrices().pushMatrix();
+                ctx.getMatrices().mul(m);
+                ctx.drawTexture(pipeline, tex, 0, 0, (float) (i * cell), (float) (j * cell), cell, cell, cell, cell, 256, 256, argb);
+                ctx.getMatrices().popMatrix();
+            }
+        }
     }
 
     private static final java.util.HashMap<Identifier, Identifier> BLOOM_IDS = new java.util.HashMap<>();
